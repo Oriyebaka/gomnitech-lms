@@ -1,0 +1,217 @@
+// Gomnitech Solutions LMS — Prisma schema (MongoDB Atlas)
+// Every model carries id, createdAt, updatedAt, archivedAt.
+// archivedAt must be set to null explicitly on every .create() — see CLAUDE.md section 5
+// (a field left undefined at create time is absent, not null, on MongoDB).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  INSTRUCTOR
+  STUDENT
+}
+
+enum Level {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum ApplicationStatus {
+  PENDING
+  ASSESSMENT_PENDING
+  ASSESSED
+  ACCEPTED
+  REJECTED
+  WAITLISTED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EXPIRED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  WITHDRAWN
+}
+
+model User {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         Role     @default(STUDENT)
+  isActive     Boolean  @default(true)
+  lastLoginAt  DateTime?
+  // Password reset (phase 2) — not in CLAUDE.md's original data model, added here
+  // since the reset flow needs somewhere to persist a single-use, expiring token.
+  passwordResetTokenHash String?
+  passwordResetExpiresAt DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  archivedAt   DateTime?
+
+  applications         Application[] @relation("ApplicationApplicant")
+  reviewedApplications Application[] @relation("ApplicationReviewer")
+  attempts             Attempt[]
+  enrollments          Enrollment[]
+  auditLogs            AuditLog[]
+
+  @@index([role])
+  @@index([passwordResetTokenHash])
+}
+
+model Training {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  slug        String    @unique
+  description String
+  level       Level
+  coverImage  String?
+  startDate   DateTime?
+  capacity    Int?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  archivedAt  DateTime?
+
+  applications Application[]
+  assessments  Assessment[]
+  enrollments  Enrollment[]
+
+  @@index([level])
+}
+
+model Application {
+  id            String            @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String            @db.ObjectId
+  trainingId    String            @db.ObjectId
+  levelSelected Level
+  motivation    String?
+  status        ApplicationStatus @default(PENDING)
+  reviewedById  String?           @db.ObjectId
+  reviewNote    String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  archivedAt    DateTime?
+
+  user       User      @relation("ApplicationApplicant", fields: [userId], references: [id])
+  training   Training  @relation(fields: [trainingId], references: [id])
+  reviewedBy User?     @relation("ApplicationReviewer", fields: [reviewedById], references: [id])
+  attempts   Attempt[]
+
+  @@index([userId])
+  @@index([trainingId])
+  @@index([status])
+}
+
+model Assessment {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  title           String
+  trainingId      String?   @db.ObjectId
+  level           Level?
+  passMark        Float
+  durationMinutes Int
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  archivedAt      DateTime?
+
+  training  Training?  @relation(fields: [trainingId], references: [id])
+  questions Question[]
+  attempts  Attempt[]
+
+  @@index([trainingId])
+}
+
+model Question {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  assessmentId String    @db.ObjectId
+  text         String
+  options      String[]
+  correctIndex Int
+  order        Int
+  explanation  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  archivedAt   DateTime?
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id])
+
+  @@index([assessmentId])
+}
+
+model Attempt {
+  id            String        @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String        @db.ObjectId
+  applicationId String        @db.ObjectId
+  assessmentId  String        @db.ObjectId
+  // Per-attempt shuffle of question and option order, written once at start
+  // so a page refresh replays the same order instead of reshuffling.
+  questionOrder Json?
+  answers       Json
+  score         Int?
+  percentage    Float?
+  passed        Boolean?
+  startedAt     DateTime      @default(now())
+  submittedAt   DateTime?
+  status        AttemptStatus @default(IN_PROGRESS)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  archivedAt    DateTime?
+
+  user        User        @relation(fields: [userId], references: [id])
+  application Application @relation(fields: [applicationId], references: [id])
+  assessment  Assessment  @relation(fields: [assessmentId], references: [id])
+
+  @@index([userId])
+  @@index([applicationId])
+  @@index([assessmentId])
+}
+
+model Enrollment {
+  id         String           @id @default(auto()) @map("_id") @db.ObjectId
+  userId     String           @db.ObjectId
+  trainingId String           @db.ObjectId
+  status     EnrollmentStatus @default(ACTIVE)
+  enrolledAt DateTime         @default(now())
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  archivedAt DateTime?
+
+  user     User     @relation(fields: [userId], references: [id])
+  training Training @relation(fields: [trainingId], references: [id])
+
+  @@index([userId])
+  @@index([trainingId])
+}
+
+model AuditLog {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  actorId   String?   @db.ObjectId
+  action    String
+  model     String
+  recordId  String?
+  ip        String?
+  diff      Json?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  archivedAt DateTime?
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([model, recordId])
+  @@index([createdAt])
+}

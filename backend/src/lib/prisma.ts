@@ -1,0 +1,74 @@
+import "./env";
+import { Prisma, PrismaClient } from "@prisma/client";
+import { getRequestContext } from "./request-context";
+
+const WRITE_OPERATIONS = new Set([
+  "create",
+  "createMany",
+  "update",
+  "updateMany",
+  "upsert",
+  "delete",
+  "deleteMany",
+]);
+
+const SENSITIVE_FIELDS = new Set(["passwordHash", "password"]);
+
+function redact(value: unknown): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(redact);
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    out[key] = SENSITIVE_FIELDS.has(key) ? "[redacted]" : redact(val);
+  }
+  return out;
+}
+
+function extractId(result: unknown): string | undefined {
+  if (result && typeof result === "object" && "id" in result) {
+    return String((result as { id: unknown }).id);
+  }
+  return undefined;
+}
+
+// Unextended client used only for writing audit entries, so the audit write
+// itself never re-enters $allOperations below (which would recurse forever).
+const rawPrisma = new PrismaClient();
+
+/**
+ * Atlas connection singleton. Every write (create/update/delete) is mirrored
+ * to AuditLog with the actor and IP pulled from the AsyncLocalStorage request
+ * context set up in middleware/audit.ts — see CLAUDE.md section 5.
+ */
+export const prisma = rawPrisma.$extends({
+  name: "audit-log",
+  query: {
+    $allOperations: async ({ model, operation, args, query }) => {
+      const result = await query(args);
+
+      if (!model || model === "AuditLog" || !WRITE_OPERATIONS.has(operation)) {
+        return result;
+      }
+
+      const ctx = getRequestContext();
+
+      rawPrisma.auditLog
+        .create({
+          data: {
+            actorId: ctx.actorId,
+            action: operation,
+            model,
+            recordId: extractId(result) ?? null,
+            ip: ctx.ip,
+            diff: redact(args) as Prisma.InputJsonValue,
+            archivedAt: null,
+          },
+        })
+        .catch((err: unknown) => {
+          console.error("[audit-log] failed to write entry", err);
+        });
+
+      return result;
+    },
+  },
+});

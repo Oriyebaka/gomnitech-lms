@@ -1,0 +1,209 @@
+# Gomnitech Solutions LMS
+
+Training registration, entrance assessment, student portal and admin dashboard for Gomnitech Solutions Ltd.
+This file is the source of truth for the build. Read it fully before writing code, and update it when decisions change.
+
+## 1. Context
+
+Gomnitech Solutions Ltd. offers IT support and help desk, cybersecurity (training, pentesting, GRC, SOC) and software.
+The company goal is to **teach 1,000 people cybersecurity for free**, charging only a token fee for certification.
+People apply on the website, take an entrance test that measures their cybersecurity level, and are placed into
+beginner, intermediate or advanced classes. Training is a way to push the company's services, not the main business.
+
+This is a **v1 scope**: applications, assessments and results only. Course content (lessons, materials, progress
+tracking) is out of scope for now. Design the data model so lessons can be added later without a rewrite.
+
+## 2. Architecture
+
+Monorepo with two independently deployed services that talk over REST. Same pattern as the NCCF TOS portal.
+
+```
+gomnitech-lms/
+  frontend/   Next.js (App Router, client-driven, TypeScript)
+  backend/    Express API (TypeScript, separate process)
+  prisma/     schema.prisma, seed.ts (or backend/prisma, keep it where Prisma is happiest)
+  CLAUDE.md
+```
+
+No Next.js API routes, no server actions, no Mongoose.
+
+## 3. Stack (match NCCF)
+
+**Frontend:** Next.js 16 (App Router, TypeScript, React 19, webpack build `next build --webpack`), Tailwind CSS v4,
+shadcn/ui, lucide-react, Motion (`motion/react`), TanStack Query (server state), Zustand (light client state),
+React Hook Form + Zod, Recharts, `next/font`.
+
+**Backend:** Express 4 + TypeScript (`ts-node-dev` in dev, `tsc` then `node dist/` in prod), Prisma 6 on MongoDB Atlas
+(`prisma db push` only, no migrate), Zod for request validation, `jsonwebtoken` + `bcryptjs`, `nodemailer` (SMTP),
+`exceljs` (exports), `multer` only if uploads are needed, `express-rate-limit`, `helmet`, `cors`.
+
+Development machine is **Windows**. Use cross-platform scripts and avoid bash-only commands in `package.json`.
+
+**Testing:** `@playwright/test` (frontend devDependency, added phase 2 at the user's request for live browser
+automation) — specs in `frontend/e2e/`, run with `npm run test:e2e` from `frontend/`. `playwright.config.ts`
+does not manage a `webServer`; it expects the dev server already running and points at it via
+`PLAYWRIGHT_BASE_URL` (default `http://localhost:3000`). Admin-flow specs skip unless `E2E_ADMIN_EMAIL` and
+`E2E_ADMIN_PASSWORD` are set in the shell — never commit admin credentials into specs. **Run the suite against
+a production build** (`npm run build && npm run start`): a long-lived webpack dev server degrades (1.5 GB+,
+multi-second renders, cache read errors) and makes navigation tests flaky; the prod build ran 22/22 in ~1 min.
+Specs navigate via `e2e/helpers.ts` (`gotoReady`, `clickAndWaitForUrl`) because content is server-rendered and
+visible before React hydrates, and clicks in that window are dropped by Next's router.
+
+**Motion / "4D" effects:** built on `motion/react` only (no extra 3D libraries) — see
+`src/components/motion/` (Reveal, TiltCard, CountUp) and `src/components/marketing/video-mosaic-hero.tsx`.
+Every effect must check `useReducedMotion()` and degrade to static. Hero video plays only at `md+` with
+no reduced-motion preference; smaller screens get the poster image, so phones don't download ~11 MB.
+
+## 4. Brand
+
+- Primary `#253FDA`, secondary `#1FB6A6`. Use the primary for buttons and links and the secondary for accents.
+- Typeface: **Groteska** (self-host with `next/font/local` if the font files are in `frontend/public/fonts/`).
+  If they are missing, use Plus Jakarta Sans as the fallback and leave a TODO.
+- Logos are in `frontend/public/brand/` (SVG and PNG). Use the horizontal logo with text in the navbar and footer, and the
+  square mark as the favicon. White variants go on dark backgrounds.
+- The brand pattern (interlocking G/S curves) may be used as a subtle background on hero sections.
+- Tone: professional, modern, clean. No emoji in the UI. Use lucide icons.
+- Define colours as CSS variables/Tailwind theme tokens, not hard-coded hex values scattered in components.
+
+## 5. Conventions (carry over from NCCF)
+
+**Auth**
+- Custom JWT + bcryptjs. No NextAuth or Clerk.
+- The `authenticate` middleware **re-fetches the User from the database on every request**, so role and active state are
+  always live. Never trust token claims for role.
+- Roles: `SUPER_ADMIN`, `INSTRUCTOR`, `STUDENT`. Self-signup creates `STUDENT` only. Admins are created by seed or by a
+  SUPER_ADMIN.
+- Scope middleware injects a forced `where` per role (a student only ever sees their own rows). A client must never be able
+  to widen it with query params.
+- JWT is delivered as an `Authorization: Bearer` header, not a cookie — chosen in phase 2 to avoid adding
+  `cookie-parser` (not in the dependency list). The frontend holds `{ token, user }` in a persisted Zustand store
+  (already in the stack for "light client state") and the API client attaches the header from it.
+- Token payload is just `{ sub: userId }`. No role/claims in the token — reinforces "never trust token claims."
+
+**MongoDB and Prisma gotcha**
+- A field left `undefined` at create time is **absent**, not `null`. Every `archivedAt: null` filter depends on every
+  `.create()` setting `archivedAt: null` explicitly. Do this everywhere. New hand-added fields on existing documents need a
+  `$runCommandRaw` backfill, not a typed `updateMany`.
+- Use `@id @default(auto()) @map("_id") @db.ObjectId` for ids.
+- Soft delete with `archivedAt`. No hard deletes through the API.
+
+**Audit log**
+- A Prisma `$allOperations` extension writes audit entries automatically, reading actor and IP from an AsyncLocalStorage
+  request context (`lib/request-context.ts`). Do not log passwords or password hashes.
+
+**Backend structure**
+- `src/modules/<domain>/` per resource (routes, controller, schema, service).
+- `src/factories/crud-route-factory.ts` is a generic CRUD router that modules build on. If the NCCF version is copied into
+  the repo, adapt it instead of rewriting.
+- `src/middleware/`: authenticate, requireRole, scope, audit, rate-limit, error-handler.
+- Validation: Zod schemas per module on both sides. They are independent, not shared across the HTTP boundary.
+- Consistent JSON error shape: `{ error: { code, message, details? } }`.
+
+**Frontend structure**
+- `src/app/(public)/`, `(portal)/` (student shell), `(dashboard)/` (admin/instructor shell), `login/`, `signup/`.
+- `RequireAuth` wrapper per shell, with role checks.
+- `src/lib/api/` (typed fetch client), `src/lib/validation/` (one Zod schema + form mapper per module),
+  `src/components/ui/` (shadcn), `src/components/data-table/`.
+
+**Security basics**
+- `helmet`, strict CORS to `FRONTEND_URL`, rate limiting on login, signup and assessment endpoints
+  (10 req / 15 min per IP in production, 100 outside it so e2e runs don't lock the dev machine out).
+- Never commit secrets. `.env.example` lists names only.
+- Passwords: min 8 characters, bcrypt cost 12.
+
+## 6. Data model (Prisma, MongoDB)
+
+All models have `id`, `createdAt`, `updatedAt` and `archivedAt` (set to `null` on create).
+
+- **User**: name, email (unique), phone, passwordHash, role, isActive, lastLoginAt, passwordResetTokenHash
+  (optional), passwordResetExpiresAt (optional) — the reset fields were added in phase 2, not in the original
+  spec, to back the forgot/reset-password flow (store a hash of the token, not the raw value).
+- **Training**: title, slug (unique), description, level (BEGINNER | INTERMEDIATE | ADVANCED), coverImage, startDate,
+  capacity (optional), isActive
+- **Application**: userId, trainingId, levelSelected, motivation, status
+  (PENDING | ASSESSMENT_PENDING | ASSESSED | ACCEPTED | REJECTED | WAITLISTED), reviewedById, reviewNote.
+  Rules (phase 4): one live application per user per training (a REJECTED one doesn't count, so they may
+  reapply). Staff decisions are ACCEPTED / REJECTED / WAITLISTED; ACCEPTED and REJECTED are final, WAITLISTED can
+  still be decided. Accepting creates the `Enrollment` (ACTIVE) if one doesn't exist. Emails failing never roll
+  back the change — they're logged.
+- **Assessment**: title, trainingId (optional, or level), passMark (percentage), durationMinutes, isActive
+- **Question**: assessmentId, text, options (string array, 2 to 6), correctIndex, order, explanation (optional)
+- **Attempt**: userId, applicationId, assessmentId, answers (Json), score, percentage, passed, startedAt, submittedAt,
+  status (IN_PROGRESS | SUBMITTED | EXPIRED)
+- **Enrollment**: userId, trainingId, status (ACTIVE | COMPLETED | WITHDRAWN), enrolledAt
+- **AuditLog**: actorId, action, model, recordId, ip, diff (Json), createdAt
+
+Later (not now): Lesson, Material, Progress, Certificate. Keep `Enrollment` as the join point for them.
+
+## 7. Assessment rules (important)
+
+- Grading happens **only on the server**. The API must never send `correctIndex` or explanations to the client before
+  submission.
+- The time limit is enforced server-side using `startedAt + durationMinutes`. Late submissions are marked EXPIRED or scored on
+  answers saved before the deadline.
+- One attempt per application unless an admin resets it.
+- Shuffle question and option order per attempt, stored on the attempt so refreshes do not reshuffle.
+- After submission, the student sees their score and pass or fail. Show explanations only if the admin enables that.
+- Result feeds the application: passing moves it to ASSESSED, and an admin then accepts, rejects or waitlists.
+- Admins and instructors can bulk-import questions from CSV.
+
+## 8. Scope for v1
+
+**Public site:** home, about, services, trainings list (from the database), training detail, apply, login, signup, contact.
+Port the existing copy from the old PHP site (see section 10).
+
+**Student portal:** dashboard (application status), apply to a training, take assessment, view results,
+view enrollments, edit profile and change password.
+
+**Admin dashboard (SUPER_ADMIN, INSTRUCTOR):**
+- Trainings CRUD (with cover image path).
+- Assessments and questions CRUD, plus CSV import.
+- Applications table with filters (training, level, status, date) and accept, reject, waitlist actions with a note.
+- Results table with score distribution chart.
+- Users list (activate or deactivate, change role: SUPER_ADMIN only).
+- Excel export for applications and results.
+- Audit log viewer (SUPER_ADMIN only).
+
+**Emails (nodemailer):** application received, assessment ready, decision (accepted, rejected or waitlisted),
+password reset.
+
+**Out of scope for v1:** lessons, video, certificates, payments, SMS, PWA, live classes.
+
+## 9. Build phases
+
+Work one phase at a time. After each phase: run typecheck and lint, start both servers, and report what works and what to
+test before moving on.
+
+1. **Scaffold:** monorepo, TypeScript configs, Prisma schema, Atlas connection singleton, env handling, seed
+   (SUPER_ADMIN plus 3 sample trainings plus one sample assessment), Tailwind theme with brand tokens, base layouts.
+2. **Auth:** signup, login, JWT, authenticate, requireRole, scope, RequireAuth, password reset email.
+3. **Public site:** all public pages, trainings pulled from the API.
+4. **Applications:** apply flow, student view of status, admin applications table with actions and emails.
+5. **Assessments:** admin CRUD plus CSV import, student test-taking, server-side grading, results.
+6. **Student portal polish:** dashboard, enrollments, profile.
+7. **Admin extras:** exports, charts, audit log viewer, user management.
+8. **Hardening:** rate limits, error handling, empty and loading states, mobile pass, `.env.example`, README, deployment notes
+   (two long-running Node processes on Hostinger, no Docker needed).
+
+## 10. Assets and content to port
+
+From the old PHP prototype (`gomnitech_lms.zip`), reuse:
+- `public/assets/logo*.svg` (brand logo variants)
+- `public/assets/images/trainings/` (career-accelerator, cybersecurity, ethical-hacking, network-security,
+  security-operations `.jpg`)
+- Page copy from `app/views/pages/` (home, about, services, training). Rewrite the markup in React and keep the wording.
+- The old prototype's router, database classes and Tailwind CDN setup are **not** to be reused.
+
+## 11. Environment variables
+
+Backend: `PORT`, `NODE_ENV`, `FRONTEND_URL`, `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `SEED_SUPER_ADMIN_EMAIL`,
+`SEED_SUPER_ADMIN_PASSWORD`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`.
+
+Frontend: `NEXT_PUBLIC_API_URL`.
+
+## 12. Working agreement
+
+- Ask before adding a dependency that is not listed above.
+- Prefer small, reviewable commits with clear messages.
+- Do not invent features outside the v1 scope. Note ideas in a `docs/backlog.md` instead.
+- When something in this file conflicts with the code or a better approach appears, say so and update this file.

@@ -1,0 +1,26 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+dist/
+.next/
+out/
+build/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+coverage/
+.vscode/*
+!.vscode/extensions.json
+.claude/
+*.tsbuildinfo
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Raw hero video source clips — already selected, copied and renamed into
+# frontend/public/videos/ (soc-room.mp4, soc-team.mp4), which is what the app
+# actually serves. This folder is just the original download, kept locally.
+/vids/

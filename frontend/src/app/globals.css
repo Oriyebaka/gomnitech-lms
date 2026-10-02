@@ -1,0 +1,130 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.75rem;
+
+  --background: #ffffff;
+  --foreground: #0b1124;
+  --card: #ffffff;
+  --card-foreground: #0b1124;
+  --popover: #ffffff;
+  --popover-foreground: #0b1124;
+
+  /* Brand — CLAUDE.md section 4. Primary for buttons/links, secondary for accents. */
+  --primary: #253fda;
+  --primary-foreground: #ffffff;
+  --secondary: #1fb6a6;
+  --secondary-foreground: #ffffff;
+
+  /* Deep navy for hero/footer/dark panels, and a cool off-white for alternating sections. */
+  --ink: #0b1124;
+  --ink-foreground: #ffffff;
+  --surface: #f5f7fd;
+
+  --muted: #f1f3f9;
+  --muted-foreground: #5b6478;
+  --accent: #1fb6a6;
+  --accent-foreground: #ffffff;
+  --destructive: #e7000b;
+  --destructive-foreground: #ffffff;
+  --border: #e3e7f0;
+  --input: #dfe3ec;
+  --ring: #253fda;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: var(--font-brand), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --animate-ken-burns: ken-burns 18s ease-in-out infinite alternate;
+  --animate-float: float 6s ease-in-out infinite;
+
+  @keyframes ken-burns {
+    from {
+      transform: scale(1.05) translate3d(0, 0, 0);
+    }
+    to {
+      transform: scale(1.18) translate3d(-2%, -2%, 0);
+    }
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground;
+    /* 3D-tilted reveals project slightly past their box mid-animation. `clip` (not
+       `hidden`) stops sideways scroll without breaking the sticky header. */
+    overflow-x: clip;
+  }
+}
+
+@layer utilities {
+  /* The interlocking G/S mark as a faint repeating pattern (CLAUDE.md section 4). */
+  .brand-pattern {
+    background-image: url("/brand/mark-white.svg");
+    background-size: 120px 120px;
+    background-repeat: repeat;
+  }
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-ken-burns,
+  .animate-float {
+    animation: none;
+  }
+}
