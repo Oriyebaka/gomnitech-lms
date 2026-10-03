@@ -7,6 +7,11 @@ import { errorHandler } from "./middleware/errorHandler";
 import { authRouter } from "./modules/auth/auth.routes";
 import { trainingsRouter } from "./modules/trainings/trainings.routes";
 import { applicationsRouter } from "./modules/applications/applications.routes";
+import { assessmentsRouter } from "./modules/assessments/assessments.routes";
+import { attemptsAdminRouter } from "./modules/attempts/attempts.routes";
+import { enrollmentsRouter } from "./modules/enrollments/enrollments.routes";
+import { usersRouter } from "./modules/users/users.routes";
+import { auditLogRouter } from "./modules/audit-log/audit-log.routes";
 
 export const app = express();
 
@@ -25,8 +30,13 @@ app.get("/health", (_req: Request, res: Response) => {
 app.use("/api/auth", authRouter);
 app.use("/api/trainings", trainingsRouter);
 app.use("/api/applications", applicationsRouter);
+app.use("/api/assessments", assessmentsRouter);
+app.use("/api/attempts", attemptsAdminRouter);
+app.use("/api/enrollments", enrollmentsRouter);
+app.use("/api/users", usersRouter);
+app.use("/api/audit-log", auditLogRouter);
 
-// Further module routes are mounted here as they are built (see CLAUDE.md phases 5+).
+// Further module routes are mounted here as they are built (see CLAUDE.md phase 8).
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });

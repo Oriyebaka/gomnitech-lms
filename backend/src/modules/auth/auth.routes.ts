@@ -3,7 +3,14 @@ import { asyncHandler } from "../../lib/async-handler";
 import { validateBody } from "../../middleware/validate";
 import { authenticate } from "../../middleware/authenticate";
 import { authRateLimit } from "../../middleware/rateLimit";
-import { signupSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from "./auth.schema";
+import {
+  signupSchema,
+  loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  updateProfileSchema,
+  changePasswordSchema,
+} from "./auth.schema";
 import * as authController from "./auth.controller";
 
 export const authRouter = Router();
@@ -23,3 +30,15 @@ authRouter.post(
   asyncHandler(authController.resetPasswordHandler)
 );
 authRouter.get("/me", authenticate, asyncHandler(authController.meHandler));
+authRouter.patch(
+  "/me",
+  authenticate,
+  validateBody(updateProfileSchema),
+  asyncHandler(authController.updateProfileHandler)
+);
+authRouter.post(
+  "/change-password",
+  authenticate,
+  validateBody(changePasswordSchema),
+  asyncHandler(authController.changePasswordHandler)
+);

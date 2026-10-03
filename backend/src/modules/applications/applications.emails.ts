@@ -35,6 +35,16 @@ export async function sendApplicationReceivedEmail(to: Recipient, trainingTitle:
   });
 }
 
+export async function sendAssessmentReadyEmail(to: Recipient, trainingTitle: string, durationMinutes: number) {
+  const portal = `${env.FRONTEND_URL}/dashboard/assessments`;
+  await sendMail({
+    to: to.email,
+    subject: `Your entrance assessment is ready: ${trainingTitle}`,
+    text: `Hi ${to.name},\n\nYour entrance assessment for "${trainingTitle}" is ready to take. It's timed at ${durationMinutes} minutes once you start, so set aside enough time before you begin.\n\nTake it here: ${portal}\n\nGomnitech Solutions`,
+    html: `<p>Hi ${escapeHtml(to.name)},</p><p>Your entrance assessment for <strong>${escapeHtml(trainingTitle)}</strong> is ready to take. It's timed at ${durationMinutes} minutes once you start, so set aside enough time before you begin.</p><p><a href="${portal}">Take your assessment</a></p><p>Gomnitech Solutions</p>`,
+  });
+}
+
 export async function sendDecisionEmail(
   to: Recipient,
   trainingTitle: string,

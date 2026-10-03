@@ -111,6 +111,7 @@ async function seedAssessment(trainingId: string) {
       passMark: 60,
       durationMinutes: 30,
       isActive: true,
+      showExplanations: true,
       archivedAt: null,
     },
   });

@@ -124,6 +124,9 @@ model Assessment {
   passMark        Float
   durationMinutes Int
   isActive        Boolean   @default(true)
+  // Not in CLAUDE.md's original data model — section 7 says "show explanations
+  // only if the admin enables that," which needs a flag to hang that off.
+  showExplanations Boolean  @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   archivedAt      DateTime?

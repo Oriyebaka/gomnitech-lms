@@ -5,7 +5,14 @@ import { hashPassword, comparePassword } from "../../lib/password";
 import { signToken } from "../../lib/jwt";
 import { AppError } from "../../lib/errors";
 import { sendPasswordResetEmail } from "./auth.emails";
-import type { SignupInput, LoginInput, ForgotPasswordInput, ResetPasswordInput } from "./auth.schema";
+import type {
+  SignupInput,
+  LoginInput,
+  ForgotPasswordInput,
+  ResetPasswordInput,
+  UpdateProfileInput,
+  ChangePasswordInput,
+} from "./auth.schema";
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
@@ -118,4 +125,23 @@ export async function getMe(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new AppError(404, "NOT_FOUND", "User not found");
   return toPublicUser(user);
+}
+
+export async function updateProfile(userId: string, input: UpdateProfileInput) {
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data: { name: input.name, phone: input.phone },
+  });
+  return toPublicUser(user);
+}
+
+export async function changePassword(userId: string, input: ChangePasswordInput): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new AppError(404, "NOT_FOUND", "User not found");
+
+  const valid = await comparePassword(input.currentPassword, user.passwordHash);
+  if (!valid) throw new AppError(400, "INVALID_PASSWORD", "Current password is incorrect");
+
+  const passwordHash = await hashPassword(input.newPassword);
+  await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
 }

@@ -6,6 +6,7 @@ import { scopeToOwner } from "../../middleware/scope";
 import { validateBody, validateQuery } from "../../middleware/validate";
 import { createApplicationSchema, decisionSchema, listApplicationsQuerySchema } from "./applications.schema";
 import * as controller from "./applications.controller";
+import { attemptRouter } from "../attempts/attempts.routes";
 
 const STAFF = ["SUPER_ADMIN", "INSTRUCTOR"] as const;
 
@@ -22,6 +23,13 @@ applicationsRouter.post(
 applicationsRouter.get("/mine", requireRole("STUDENT"), asyncHandler(controller.mineHandler));
 
 applicationsRouter.get("/stats", requireRole(...STAFF), asyncHandler(controller.statsHandler));
+// "/export" must stay ahead of "/:id" below, or Express would try to parse it as an id.
+applicationsRouter.get(
+  "/export",
+  requireRole(...STAFF),
+  validateQuery(listApplicationsQuerySchema),
+  asyncHandler(controller.exportHandler)
+);
 applicationsRouter.get(
   "/",
   requireRole(...STAFF),
@@ -36,3 +44,5 @@ applicationsRouter.patch(
   validateBody(decisionSchema),
   asyncHandler(controller.decisionHandler)
 );
+
+applicationsRouter.use("/:id/attempt", attemptRouter);

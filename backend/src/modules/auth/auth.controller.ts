@@ -25,3 +25,13 @@ export async function meHandler(req: Request, res: Response) {
   const user = await authService.getMe(req.user!.id);
   res.json({ user });
 }
+
+export async function updateProfileHandler(req: Request, res: Response) {
+  const user = await authService.updateProfile(req.user!.id, req.body);
+  res.json({ user });
+}
+
+export async function changePasswordHandler(req: Request, res: Response) {
+  await authService.changePassword(req.user!.id, req.body);
+  res.json({ message: "Password updated." });
+}

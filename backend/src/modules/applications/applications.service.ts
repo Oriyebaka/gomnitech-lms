@@ -1,13 +1,21 @@
 import type { ApplicationStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../lib/errors";
-import { sendApplicationReceivedEmail, sendDecisionEmail } from "./applications.emails";
+import { sendApplicationReceivedEmail, sendAssessmentReadyEmail, sendDecisionEmail } from "./applications.emails";
 import type { CreateApplicationInput, DecisionInput, ListApplicationsQuery } from "./applications.schema";
+import { findMatchingAssessment } from "../assessments/assessments.service";
 
 const INCLUDE = {
   training: { select: { id: true, title: true, slug: true, level: true, coverImage: true, startDate: true } },
   user: { select: { id: true, name: true, email: true, phone: true } },
   reviewedBy: { select: { id: true, name: true } },
+  // One attempt per application in practice (phase 5) — surfaced here so the
+  // student portal and admin table can show assessment status inline without
+  // a second round-trip per application.
+  attempts: {
+    where: { archivedAt: null },
+    select: { id: true, status: true, score: true, percentage: true, passed: true, startedAt: true, submittedAt: true },
+  },
 } satisfies Prisma.ApplicationInclude;
 
 /** Once an application reaches one of these, its decision can't be changed. */
@@ -50,6 +58,12 @@ export async function createApplication(userId: string, input: CreateApplication
   });
 
   await notify(sendApplicationReceivedEmail(application.user, training.title));
+
+  const assessment = await findMatchingAssessment(training.id, input.levelSelected);
+  if (assessment) {
+    await notify(sendAssessmentReadyEmail(application.user, training.title, assessment.durationMinutes));
+  }
+
   return application;
 }
 
@@ -61,7 +75,7 @@ export function listMyApplications(userId: string) {
   });
 }
 
-export async function listApplications(query: ListApplicationsQuery) {
+function buildApplicationsWhere(query: ListApplicationsQuery): Prisma.ApplicationWhereInput {
   const createdAt: Prisma.DateTimeFilter = {};
   if (query.from) createdAt.gte = new Date(`${query.from}T00:00:00.000Z`);
   if (query.to) {
@@ -70,7 +84,7 @@ export async function listApplications(query: ListApplicationsQuery) {
     createdAt.lt = end;
   }
 
-  const where: Prisma.ApplicationWhereInput = {
+  return {
     archivedAt: null,
     ...(query.trainingId ? { trainingId: query.trainingId } : {}),
     ...(query.level ? { levelSelected: query.level } : {}),
@@ -89,6 +103,10 @@ export async function listApplications(query: ListApplicationsQuery) {
         }
       : {}),
   };
+}
+
+export async function listApplications(query: ListApplicationsQuery) {
+  const where = buildApplicationsWhere(query);
 
   const [items, total] = await Promise.all([
     prisma.application.findMany({
@@ -102,6 +120,15 @@ export async function listApplications(query: ListApplicationsQuery) {
   ]);
 
   return { items, total, page: query.page, pageSize: query.pageSize };
+}
+
+/** Same filters as listApplications, unpaginated — backs the admin Excel export. */
+export function listAllApplicationsForExport(query: ListApplicationsQuery) {
+  return prisma.application.findMany({
+    where: buildApplicationsWhere(query),
+    include: INCLUDE,
+    orderBy: { createdAt: "desc" },
+  });
 }
 
 export async function applicationStats() {
