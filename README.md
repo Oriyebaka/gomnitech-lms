@@ -55,6 +55,41 @@ npm run test:e2e
 Admin-flow specs are skipped unless you provide credentials in the shell (never in the spec files):
 `E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... npm run test:e2e`.
 
+## Deployment
+
+Two long-running Node processes on Hostinger (or any VPS) — no Docker, no separate web server in front of
+either one needed, since each already serves its own HTTP.
+
+**Backend** (`backend/`):
+
+```text
+npm install --omit=dev
+npm run db:generate   # Prisma client, after any schema.prisma change
+npx tsc                # compiles to dist/
+node dist/server.js    # or: npm run build && npm run start
+```
+
+Set real values for every variable in `.env.example` (`DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL` pointing at
+the deployed frontend origin, `SEED_SUPER_ADMIN_*`, `SMTP_*`). `NODE_ENV=production` tightens the login/signup/
+assessment-start rate limit to 10 requests per 15 minutes (see `backend/src/middleware/rateLimit.ts`). Run
+`npm run db:push` once against the production Atlas cluster, then `npm run db:seed` only on a fresh database —
+it's not idempotent against existing data.
+
+**Frontend** (`frontend/`):
+
+```text
+npm install
+npm run build     # next build --webpack
+npm run start     # serves on :3000 by default; set PORT to change it
+```
+
+Set `NEXT_PUBLIC_API_URL` to the backend's public URL before building — it's baked into the client bundle at
+build time, not read at runtime.
+
+Keep both processes running under a process manager (pm2, systemd, or Hostinger's own Node app manager) so they
+restart on crash and on server reboot. There is no shared session store or sticky-session requirement — either
+process can restart independently without affecting the other.
+
 ## Brand assets
 
 Logos are in `frontend/public/brand/` (see that folder's README for which file is which). The Groteska font

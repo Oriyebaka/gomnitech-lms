@@ -126,7 +126,9 @@ All models have `id`, `createdAt`, `updatedAt` and `archivedAt` (set to `null` o
   reapply). Staff decisions are ACCEPTED / REJECTED / WAITLISTED; ACCEPTED and REJECTED are final, WAITLISTED can
   still be decided. Accepting creates the `Enrollment` (ACTIVE) if one doesn't exist. Emails failing never roll
   back the change — they're logged.
-- **Assessment**: title, trainingId (optional, or level), passMark (percentage), durationMinutes, isActive
+- **Assessment**: title, trainingId (optional, or level), passMark (percentage), durationMinutes, isActive,
+  showExplanations (phase 5 addition, default false — gates section 7's "show explanations only if the admin
+  enables that")
 - **Question**: assessmentId, text, options (string array, 2 to 6), correctIndex, order, explanation (optional)
 - **Attempt**: userId, applicationId, assessmentId, answers (Json), score, percentage, passed, startedAt, submittedAt,
   status (IN_PROGRESS | SUBMITTED | EXPIRED)
@@ -146,6 +148,33 @@ Later (not now): Lesson, Material, Progress, Certificate. Keep `Enrollment` as t
 - After submission, the student sees their score and pass or fail. Show explanations only if the admin enables that.
 - Result feeds the application: passing moves it to ASSESSED, and an admin then accepts, rejects or waitlists.
 - Admins and instructors can bulk-import questions from CSV.
+
+**Phase 5 implementation of the above** (section 7 describes the rules; this is the concrete state machine):
+- An assessment matches an application by `trainingId` first, falling back to a level-wide assessment
+  (`trainingId: null`, matching `levelSelected`) if no training-specific one is active. If neither exists, the
+  application has no assessment gate — admins decide straight off PENDING.
+- `Application.status`: PENDING → (student starts the attempt) → ASSESSMENT_PENDING → (student submits, pass
+  *or* fail — "assessed" means completed, not passed) → ASSESSED → admin decision. Admin `decide()` (phase 4)
+  now accepts both PENDING and ASSESSED as its starting point, since an application with no matching assessment
+  never leaves PENDING on its own.
+- The "assessment ready" email (listed in section 8) sends at application-creation time, right after
+  "application received," if a matching assessment was found.
+- Shuffle is stored as `{ questionIds: string[], options: Record<questionId, number[]> }` on `Attempt.questionOrder`
+  — `options[id]` maps shuffled position → original option index. `Attempt.answers` stores the student's
+  selected *shuffled* index per question (the client never has the original mapping to send anything else).
+  Grading translates shuffled → original via that map before comparing to `correctIndex`.
+- No cron job for expiry: every read or write on an `IN_PROGRESS` attempt first checks `now > startedAt +
+  durationMinutes`; if so it grades on whatever `answers` exist and finalizes as EXPIRED before continuing.
+- Admin reset (phase 7's "admin resets it") archives the existing `Attempt` and reverts `Application.status` to
+  PENDING so the student can start fresh via the same start-attempt endpoint.
+- `saveAnswer` writes a single answer with `prisma.$runCommandRaw` doing an atomic Mongo `$set` on
+  `answers.<questionId>`, not a typed `prisma.attempt.update({ data: { answers } })`. A typed update reads the
+  whole `answers` object into Node and writes it back; two answers saved back-to-back (a student clicking through
+  a short test, or the frontend's own autosave-on-click) can both read the same pre-write state and the second
+  write silently discards the first answer. Caught via Playwright: a two-question attempt graded 1/2 even though
+  both answers were visibly selected before submit. Same hazard as the "field left `undefined` is absent" gotcha
+  above — treat any partial update to a Prisma `Json` field on MongoDB as a potential lost-write unless it's
+  either atomic at the Mongo level or guaranteed single-writer.
 
 ## 8. Scope for v1
 
@@ -184,6 +213,25 @@ test before moving on.
 7. **Admin extras:** exports, charts, audit log viewer, user management.
 8. **Hardening:** rate limits, error handling, empty and loading states, mobile pass, `.env.example`, README, deployment notes
    (two long-running Node processes on Hostinger, no Docker needed).
+
+**Phases 6–8 implementation notes:**
+- Phase 6 added `Enrollment` read access (`GET /api/enrollments/mine`, student-scoped) and self-service profile
+  endpoints on the existing auth module (`PATCH /api/auth/me`, `POST /api/auth/change-password`) rather than a
+  separate users-facing module — `users` (phase 7) is the *admin* management module and is a different thing.
+- Phase 7 also built admin Trainings CRUD (`/admin/trainings`), which section 8 lists under the admin dashboard
+  but which no phase had explicitly scheduled — folded into phase 7 since the nav slot already existed
+  (`ready: false`) and it's core, not an extra. Slug is generated from the title on create and is immutable on
+  update (existing public links must keep working). Admin exports (`GET /api/applications/export`,
+  `GET /api/attempts/export`) reuse the same filters as their list endpoints via a shared `build…Where()` helper,
+  unpaginated, streamed as `.xlsx` through `lib/excel-export.ts`.
+- Phase 8: `authRateLimit` — previously only wired to the 4 auth routes despite its own comment claiming
+  assessment endpoints too — is now also applied to `POST /applications/:id/attempt` (starting an attempt).
+  Deliberately *not* applied to `PATCH .../attempt/answer`: a student legitimately fires many of those in quick
+  succession while actually taking a timed test, and rate-limiting that would break real usage, not just abuse.
+  Added root `not-found.tsx` and `error.tsx` (chrome-free — the root layout has no header/footer of its own,
+  those live inside `(public)/layout.tsx`), and `MulterError` handling in `errorHandler.ts` (CSV import
+  previously fell through to a generic 500 on an oversized file). `frontend/.env.example` was missing entirely
+  despite the README already instructing `copy .env.example .env.local`.
 
 ## 10. Assets and content to port
 
