@@ -2,14 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { RotateCcw, Search } from "lucide-react";
+import { Download, RotateCcw, Search } from "lucide-react";
 import {
   applicationStats,
+  exportApplications,
   listApplications,
   type Application,
   type ApplicationFilters,
   type ApplicationStatus,
 } from "@/lib/api/applications";
+import { saveBlob } from "@/lib/api/client";
 import { listTrainings, type Level } from "@/lib/api/trainings";
 import { LEVEL_LABEL, formatStartDate } from "@/lib/training-level";
 import { DataTable, Pagination, type Column } from "@/components/data-table/data-table";
@@ -31,6 +33,17 @@ export default function AdminApplicationsPage() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [reviewing, setReviewing] = useState<Application | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+
+  async function handleExport() {
+    setIsExporting(true);
+    try {
+      const blob = await exportApplications({ ...filters, q: q || undefined });
+      saveBlob(blob, "applications.xlsx");
+    } finally {
+      setIsExporting(false);
+    }
+  }
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -92,9 +105,15 @@ export default function AdminApplicationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-foreground">Applications</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Review applicants and accept, waitlist or reject them.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-foreground">Applications</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Review applicants and accept, waitlist or reject them.</p>
+        </div>
+        <Button variant="outline" className="rounded-full" onClick={handleExport} disabled={isExporting}>
+          <Download className="h-4 w-4" />
+          {isExporting ? "Exporting…" : "Export to Excel"}
+        </Button>
       </div>
 
       {/* Status counts double as quick filters */}

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CheckCircle2, FileText, GraduationCap, Hourglass, Layers } from "lucide-react";
+import { CalendarDays, CheckCircle2, ClipboardCheck, FileText, GraduationCap, Hourglass, Layers } from "lucide-react";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { listTrainings } from "@/lib/api/trainings";
 import { applicationStats } from "@/lib/api/applications";
+import { attemptStats } from "@/lib/api/attempts";
 import { LEVEL_BADGE, LEVEL_LABEL, formatStartDate } from "@/lib/training-level";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { SeatsChart } from "@/components/dashboard/seats-chart";
@@ -19,8 +20,14 @@ export default function AdminDashboardPage() {
     queryKey: ["applications", "stats"],
     queryFn: applicationStats,
   });
+  const { data: resultStats, isLoading: resultStatsLoading } = useQuery({
+    queryKey: ["attempts", "stats"],
+    queryFn: () => attemptStats(),
+  });
   const show = (n: number) => (isLoading ? "…" : n);
   const showStat = (n: number | undefined) => (statsLoading ? "…" : (n ?? 0));
+  const passRate =
+    resultStats && resultStats.total > 0 ? `${Math.round((resultStats.passed / resultStats.total) * 100)}%` : "—";
   const awaiting =
     (stats?.byStatus.PENDING ?? 0) + (stats?.byStatus.ASSESSED ?? 0) + (stats?.byStatus.WAITLISTED ?? 0);
 
@@ -52,6 +59,14 @@ export default function AdminDashboardPage() {
         </Link>
         <Link href="/admin/applications" className="rounded-2xl transition-transform hover:-translate-y-0.5">
           <StatCard icon={CheckCircle2} label="Accepted" value={showStat(stats?.byStatus.ACCEPTED)} tone="secondary" />
+        </Link>
+        <Link href="/admin/results" className="rounded-2xl transition-transform hover:-translate-y-0.5">
+          <StatCard
+            icon={ClipboardCheck}
+            label="Assessment pass rate"
+            value={resultStatsLoading ? "…" : passRate}
+            hint={resultStats ? `${resultStats.total} completed` : undefined}
+          />
         </Link>
       </div>
 

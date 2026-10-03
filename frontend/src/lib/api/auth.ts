@@ -25,3 +25,11 @@ export function resetPassword(input: { token: string; password: string }) {
 export function me() {
   return api.get<{ user: AuthUser }>("/api/auth/me");
 }
+
+export function updateProfile(input: { name: string; phone?: string }) {
+  return api.patch<{ user: AuthUser }>("/api/auth/me", input);
+}
+
+export function changePassword(input: { currentPassword: string; newPassword: string }) {
+  return api.post<{ message: string }>("/api/auth/change-password", input);
+}

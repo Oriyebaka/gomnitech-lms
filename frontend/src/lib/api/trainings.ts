@@ -22,3 +22,29 @@ export function listTrainings(level?: Level) {
 export function getTraining(slug: string) {
   return api.get<{ training: Training }>(`/api/trainings/${slug}`);
 }
+
+export function listAdminTrainings() {
+  return api.get<{ trainings: Training[] }>("/api/trainings/admin");
+}
+
+export interface TrainingInput {
+  title: string;
+  description: string;
+  level: Level;
+  coverImage?: string;
+  startDate?: string;
+  capacity?: number;
+  isActive?: boolean;
+}
+
+export function createTraining(input: TrainingInput) {
+  return api.post<{ training: Training }>("/api/trainings", input);
+}
+
+export function updateTraining(id: string, input: Partial<TrainingInput>) {
+  return api.patch<{ training: Training }>(`/api/trainings/${id}`, input);
+}
+
+export function archiveTraining(id: string) {
+  return api.delete<void>(`/api/trainings/${id}`);
+}

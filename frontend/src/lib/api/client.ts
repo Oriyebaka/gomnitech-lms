@@ -35,6 +35,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
+  return handleResponse<T>(res);
+}
+
+async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const payload = await res.json().catch(() => null);
     const error = payload?.error;
@@ -62,4 +66,37 @@ export const api = {
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>(path, { ...options, method: "PATCH", body }),
   delete: <T>(path: string, options?: RequestOptions) => request<T>(path, { ...options, method: "DELETE" }),
+  /** multipart/form-data upload — no Content-Type header, so fetch computes its own boundary. */
+  upload: async <T>(path: string, form: FormData): Promise<T> => {
+    const token = useAuthStore.getState().token;
+    const res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: form,
+    });
+    return handleResponse<T>(res);
+  },
+  /** File download (Excel exports) — auth is a header, not a cookie, so a plain <a href> can't carry it. */
+  download: async (path: string): Promise<Blob> => {
+    const token = useAuthStore.getState().token;
+    const res = await fetch(`${API_URL}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) {
+      const payload = await res.json().catch(() => null);
+      const error = payload?.error;
+      throw new ApiError(res.status, error?.code ?? "UNKNOWN_ERROR", error?.message ?? res.statusText, error?.details);
+    }
+    return res.blob();
+  },
 };
+
+/** Triggers a browser save-as for a Blob fetched via api.download(). */
+export function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

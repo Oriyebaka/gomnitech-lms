@@ -37,14 +37,14 @@ export const NAV: Record<ShellVariant, NavGroup[]> = {
       label: "Learning",
       items: [
         { label: "Applications", href: "/dashboard/applications", icon: FileText, ready: true },
-        { label: "Assessments", href: "/dashboard/assessments", icon: ClipboardCheck, ready: false },
-        { label: "Results", href: "/dashboard/results", icon: BarChart3, ready: false },
-        { label: "Enrollments", href: "/dashboard/enrollments", icon: GraduationCap, ready: false },
+        { label: "Assessments", href: "/dashboard/assessments", icon: ClipboardCheck, ready: true },
+        { label: "Results", href: "/dashboard/results", icon: BarChart3, ready: true },
+        { label: "Enrollments", href: "/dashboard/enrollments", icon: GraduationCap, ready: true },
       ],
     },
     {
       label: "Account",
-      items: [{ label: "Profile", href: "/dashboard/profile", icon: UserCircle, ready: false }],
+      items: [{ label: "Profile", href: "/dashboard/profile", icon: UserCircle, ready: true }],
     },
   ],
   admin: [
@@ -55,17 +55,17 @@ export const NAV: Record<ShellVariant, NavGroup[]> = {
     {
       label: "Training",
       items: [
-        { label: "Trainings", href: "/admin/trainings", icon: GraduationCap, ready: false },
-        { label: "Assessments", href: "/admin/assessments", icon: ClipboardCheck, ready: false },
+        { label: "Trainings", href: "/admin/trainings", icon: GraduationCap, ready: true },
+        { label: "Assessments", href: "/admin/assessments", icon: ClipboardCheck, ready: true },
         { label: "Applications", href: "/admin/applications", icon: FileText, ready: true },
-        { label: "Results", href: "/admin/results", icon: BarChart3, ready: false },
+        { label: "Results", href: "/admin/results", icon: BarChart3, ready: true },
       ],
     },
     {
       label: "Administration",
       items: [
-        { label: "Users", href: "/admin/users", icon: Users, ready: false, roles: ["SUPER_ADMIN"] },
-        { label: "Audit log", href: "/admin/audit-log", icon: ScrollText, ready: false, roles: ["SUPER_ADMIN"] },
+        { label: "Users", href: "/admin/users", icon: Users, ready: true, roles: ["SUPER_ADMIN"] },
+        { label: "Audit log", href: "/admin/audit-log", icon: ScrollText, ready: true, roles: ["SUPER_ADMIN"] },
       ],
     },
   ],
