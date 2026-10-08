@@ -108,7 +108,7 @@ export default function ServicesPage() {
           <section
             key={service.id}
             id={service.id}
-            className={cn("scroll-mt-24 py-20 md:py-28", index % 2 === 1 && "bg-surface")}
+            className={cn("scroll-mt-24 py-20 md:py-28", index % 2 === 1 && "bg-canvas")}
           >
             <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16">
               <Reveal className={cn(reversed && "lg:order-2")}>

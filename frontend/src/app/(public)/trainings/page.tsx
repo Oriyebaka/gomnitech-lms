@@ -48,7 +48,7 @@ export default function TrainingsPage() {
         image="/assets/images/trainings/cybersecurity.jpg"
       />
 
-      <section className="bg-surface py-16 md:py-24">
+      <section className="bg-canvas py-16 md:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mb-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div>

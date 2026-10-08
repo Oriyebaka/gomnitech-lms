@@ -16,7 +16,7 @@ export function TrainingCard({ training }: { training: Training }) {
         className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_10px_40px_-18px_rgb(11_17_36/0.25)] transition-shadow hover:shadow-[0_24px_60px_-20px_rgb(37_63_218/0.4)]"
       >
         <div className="relative aspect-[16/10] overflow-hidden bg-muted">
-          {training.coverImage && (
+          {training.coverImage ? (
             <Image
               src={training.coverImage}
               alt={training.title}
@@ -24,6 +24,12 @@ export function TrainingCard({ training }: { training: Training }) {
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px"
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
+          ) : (
+            // Cover image is optional on Training — fall back to the brand mark
+            // rather than leaving an empty grey rectangle on the public site.
+            <div className="absolute inset-0 bg-gradient-to-br from-primary via-blue-700 to-ink">
+              <div aria-hidden className="brand-pattern absolute inset-0 opacity-[0.12]" />
+            </div>
           )}
           <span
             className={cn(

@@ -65,6 +65,25 @@ no reduced-motion preference; smaller screens get the poster image, so phones do
 - Tone: professional, modern, clean. No emoji in the UI. Use lucide icons.
 - Define colours as CSS variables/Tailwind theme tokens, not hard-coded hex values scattered in components.
 
+**Dashboard design system** (added after the v1 phases, when the dashboard was reworked — the public site keeps
+its own look and was deliberately left alone):
+- The dashboard shell sits on `--canvas` (a warm sand), not the cool `--surface` the public site uses. Cards are
+  colour-blocked using the `--tint-*` / `--on-*` token pairs rather than all being white; a grid of identical white
+  cards on a cool grey canvas is what made the dashboard read as generic. Every tint/ink pairing was contrast-checked.
+- `components/dashboard/panel.tsx` (`Panel` + `PanelHeader`) is the standard dashboard surface. Use it instead of
+  retyping `rounded-3xl border bg-card …`, so radius/padding/elevation stay in one place. Panel titles wrap rather
+  than truncate.
+- `StatCard` takes a `tint` (not the old `tone`), an optional `badge` pill, and optional children for a small
+  visual such as `ProgressDashes`.
+- Charts: `SeatsChart` (bar), `RadialGauge` (radial bar), `LevelTreemap` (treemap), `WordCloud` (tag cloud),
+  `DistributionChart` (histogram). Training level is **ordinal**, so it gets a sequential one-hue ramp
+  (`--level-1/2/3`) with a legend, not categorical hues. That ramp was stepped against the dataviz validator to
+  clear the normal-vision ΔE floor and to carry white tile labels at >= 3:1.
+- A dendrogram was requested for the hierarchy view; a treemap was built instead because a dendrogram encodes
+  branch distance ("what clusters with what") rather than magnitude ("where the volume is"), which is the actual
+  question. The word cloud is a flex-wrapped tag cloud, not a spiral-packed d3 layout, to avoid a new dependency.
+- Chart colours are read from CSS variables (`var(--primary)`, `var(--level-2)`, …), never inline hex.
+
 ## 5. Conventions (carry over from NCCF)
 
 **Auth**

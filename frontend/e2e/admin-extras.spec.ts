@@ -81,10 +81,16 @@ test.describe("admin extras", () => {
 
   test("admin views the audit log and an entry's diff", async ({ page, request }) => {
     const admin = await adminLogin(request);
-    // Make sure there's at least one Training write to find.
-    await request.post(`${API}/api/trainings`, {
+    // Make sure there's at least one Training write to find. Archived again below:
+    // an active training is published to the public site, so leaving it behind
+    // puts a junk card on the real home page.
+    const created = await request.post(`${API}/api/trainings`, {
       headers: { Authorization: `Bearer ${admin.token}` },
-      data: { title: `Audit Trigger ${Date.now()}`, description: "x", level: "BEGINNER" },
+      data: { title: `Audit Trigger ${Date.now()}`, description: "Audit log fixture.", level: "BEGINNER" },
+    });
+    const { training } = await created.json();
+    await request.delete(`${API}/api/trainings/${training.id}`, {
+      headers: { Authorization: `Bearer ${admin.token}` },
     });
 
     await useSession(page, admin);

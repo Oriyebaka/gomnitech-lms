@@ -114,7 +114,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="bg-surface py-20 md:py-28">
+      <section className="bg-canvas py-20 md:py-28">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <SectionHeading
             title={

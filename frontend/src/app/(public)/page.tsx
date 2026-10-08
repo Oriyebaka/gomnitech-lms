@@ -21,6 +21,7 @@ import { SectionHeading } from "@/components/marketing/section-heading";
 import { Reveal } from "@/components/motion/reveal";
 import { TiltCard } from "@/components/motion/tilt-card";
 import { CountUp } from "@/components/motion/count-up";
+import { cn } from "@/lib/utils";
 
 const SERVICES = [
   {
@@ -149,7 +150,7 @@ export default function HomePage() {
       </section>
 
       {/* Core services */}
-      <section className="bg-surface py-20 md:py-28">
+      <section className="bg-canvas py-20 md:py-28">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <SectionHeading
             eyebrow="What we do"
@@ -195,24 +196,34 @@ export default function HomePage() {
             }
             description="We are committed to providing practical, trustworthy technology services and training."
           />
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {WHY_CHOOSE_US.map((item, i) => (
-              <Reveal key={item.title} delay={i * 0.08} className="h-full">
-                <div className="h-full rounded-2xl border border-border bg-card p-6 text-center transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {WHY_CHOOSE_US.map((item, i) => {
+              // Cycles the dashboard's card tints so the two halves of the product
+              // share a palette instead of the marketing side being all-white.
+              const tint = [
+                { card: "bg-tint-indigo", chip: "bg-on-indigo/10 text-on-indigo", head: "text-on-indigo" },
+                { card: "bg-tint-teal", chip: "bg-on-teal/10 text-on-teal", head: "text-on-teal" },
+                { card: "bg-tint-violet", chip: "bg-on-violet/10 text-on-violet", head: "text-on-violet" },
+                { card: "bg-tint-coral", chip: "bg-on-coral/10 text-on-coral", head: "text-on-coral" },
+              ][i % 4];
+
+              return (
+                <Reveal key={item.title} delay={i * 0.08} className="h-full">
                   <div
-                    className={
-                      i % 2 === 0
-                        ? "mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                        : "mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-secondary/10 text-secondary"
-                    }
+                    className={cn(
+                      "h-full rounded-3xl p-6 transition-transform duration-200 hover:-translate-y-1",
+                      tint.card
+                    )}
                   >
-                    <item.icon className="h-6 w-6" />
+                    <div className={cn("mb-5 flex h-12 w-12 items-center justify-center rounded-2xl", tint.chip)}>
+                      <item.icon className="h-6 w-6" />
+                    </div>
+                    <h3 className={cn("mb-2 font-bold", tint.head)}>{item.title}</h3>
+                    <p className="text-sm leading-relaxed text-foreground/70">{item.description}</p>
                   </div>
-                  <h3 className="mb-2 font-bold text-foreground">{item.title}</h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>
-                </div>
-              </Reveal>
-            ))}
+                </Reveal>
+              );
+            })}
           </div>
         </div>
       </section>

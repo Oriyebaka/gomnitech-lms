@@ -31,7 +31,7 @@ export function FeaturedTrainings() {
   const trainings = (data?.trainings ?? []).slice(0, 3);
 
   return (
-    <section className="bg-surface py-20 md:py-28">
+    <section className="bg-canvas py-20 md:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <SectionHeading
           eyebrow="Free training programs"
