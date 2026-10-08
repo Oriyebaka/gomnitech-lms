@@ -1,0 +1,22 @@
+# Netlify hosts the Next.js frontend ONLY.
+#
+# The Express API in backend/ needs a persistent Node process, which Netlify
+# does not provide (static assets + short-lived functions only). It runs on
+# Render — see README "Deployment". The two talk over REST.
+#
+# NEXT_PUBLIC_API_URL must be set in the Netlify UI (Site settings → Environment
+# variables) to the Render API URL. Next inlines NEXT_PUBLIC_* at BUILD time, so
+# changing it requires a redeploy, not just a restart.
+
+[build]
+  # Monorepo: build from frontend/, not the repo root.
+  base = "frontend"
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Teaches Netlify to serve Next's server-rendered routes. Without this you get a
+# blank site, because /trainings/[slug] and the dashboard are not static files.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
