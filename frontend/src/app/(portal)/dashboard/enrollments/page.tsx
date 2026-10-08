@@ -29,7 +29,7 @@ export default function EnrollmentsPage() {
       {isLoading && (
         <div className="space-y-4">
           {[0, 1].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl border border-border bg-card" />
+            <div key={i} className="h-24 animate-pulse rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)]" />
           ))}
         </div>
       )}
@@ -53,7 +53,7 @@ export default function EnrollmentsPage() {
         {enrollments.map((e) => {
           const meta = STATUS_META[e.status];
           return (
-            <li key={e.id} className="overflow-hidden rounded-2xl border border-border bg-card">
+            <li key={e.id} className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)]">
               <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
                 <div className="relative h-24 w-full flex-shrink-0 overflow-hidden rounded-xl bg-muted sm:h-16 sm:w-24">
                   {e.training.coverImage && (

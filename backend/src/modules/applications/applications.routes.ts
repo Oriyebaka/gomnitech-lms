@@ -23,6 +23,7 @@ applicationsRouter.post(
 applicationsRouter.get("/mine", requireRole("STUDENT"), asyncHandler(controller.mineHandler));
 
 applicationsRouter.get("/stats", requireRole(...STAFF), asyncHandler(controller.statsHandler));
+applicationsRouter.get("/keywords", requireRole(...STAFF), asyncHandler(controller.keywordsHandler));
 // "/export" must stay ahead of "/:id" below, or Express would try to parse it as an id.
 applicationsRouter.get(
   "/export",

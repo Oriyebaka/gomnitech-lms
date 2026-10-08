@@ -147,7 +147,7 @@ export default function AdminApplicationsPage() {
         ))}
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-card">
+      <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)]">
         <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_0.8fr_0.8fr_0.8fr_auto]">
           <label className="relative sm:col-span-2 lg:col-span-1">
             <span className="sr-only">Search applicants</span>

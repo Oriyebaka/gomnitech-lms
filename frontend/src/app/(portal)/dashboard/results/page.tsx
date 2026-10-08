@@ -21,7 +21,7 @@ export default function StudentResultsPage() {
         <p className="mt-1 text-sm text-muted-foreground">Your completed entrance assessments.</p>
       </div>
 
-      {isLoading && <div className="h-40 animate-pulse rounded-2xl border border-border bg-card" />}
+      {isLoading && <div className="h-40 animate-pulse rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)]" />}
       {isError && <p className="text-sm text-destructive">Couldn&apos;t load your results. Please refresh.</p>}
 
       {!isLoading && !isError && results.length === 0 && (

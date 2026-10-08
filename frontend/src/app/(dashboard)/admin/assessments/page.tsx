@@ -101,7 +101,7 @@ export default function AdminAssessmentsPage() {
         </Button>
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-card">
+      <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)]">
         {isError ? (
           <p className="p-6 text-sm text-destructive">Couldn&apos;t load assessments. Please refresh.</p>
         ) : (

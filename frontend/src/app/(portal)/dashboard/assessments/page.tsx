@@ -89,7 +89,7 @@ export default function StudentAssessmentsPage() {
       {isLoading && (
         <div className="space-y-3">
           {[0, 1].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl border border-border bg-card" />
+            <div key={i} className="h-24 animate-pulse rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)]" />
           ))}
         </div>
       )}
@@ -111,7 +111,7 @@ export default function StudentAssessmentsPage() {
 
       <ul className="space-y-4">
         {applications.map((a) => (
-          <li key={a.id} className="overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <li key={a.id} className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)] p-5 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-4">
                 <div className="relative h-16 w-24 flex-shrink-0 overflow-hidden rounded-xl bg-muted">

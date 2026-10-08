@@ -129,19 +129,25 @@ export default function AdminResultsPage() {
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={BarChart3} label="Total attempts" value={stats?.total ?? "…"} />
-        <StatCard icon={CheckCircle2} label="Passed" value={stats?.passed ?? "…"} tone="secondary" />
-        <StatCard icon={XCircle} label="Failed" value={stats?.failed ?? "…"} />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatCard icon={BarChart3} tint="indigo" label="Total attempts" value={stats?.total ?? "…"} />
+        <StatCard
+          icon={CheckCircle2}
+          tint="teal"
+          label="Passed"
+          value={stats?.passed ?? "…"}
+          badge={stats && stats.total > 0 ? `${Math.round((stats.passed / stats.total) * 100)}%` : undefined}
+        />
+        <StatCard icon={XCircle} tint="coral" label="Failed" value={stats?.failed ?? "…"} />
         <StatCard
           icon={Target}
+          tint="violet"
           label="Average score"
           value={stats ? `${Math.round(stats.averagePercentage)}%` : "…"}
-          tone="secondary"
         />
       </div>
 
-      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <section className="rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)] p-5 sm:p-6">
         <h3 className="mb-4 font-bold text-foreground">Score distribution</h3>
         {stats && stats.total > 0 ? (
           <DistributionChart distribution={stats.distribution} />
@@ -150,7 +156,7 @@ export default function AdminResultsPage() {
         )}
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-card">
+      <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)]">
         <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_0.8fr_0.8fr_auto]">
           <label className="relative sm:col-span-2 lg:col-span-1">
             <span className="sr-only">Search students</span>

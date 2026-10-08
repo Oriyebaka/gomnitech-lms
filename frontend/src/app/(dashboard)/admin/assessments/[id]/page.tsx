@@ -114,7 +114,7 @@ export default function ManageAssessmentPage({ params }: { params: Promise<{ id:
         </Button>
       </div>
 
-      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <section className="rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)] p-5 sm:p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-bold text-foreground">Questions ({assessment.questions.length})</h3>
           <div className="flex gap-2">

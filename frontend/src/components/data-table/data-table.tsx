@@ -41,7 +41,7 @@ export function DataTable<T>({ columns, rows, getRowId, renderMobile, loading, e
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-border bg-surface/60 text-xs uppercase tracking-wide text-muted-foreground">
+            <tr className="border-b border-border/70 bg-muted/50 text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
               {columns.map((c) => (
                 <th key={c.header} scope="col" className={cn("px-4 py-3 font-semibold", c.className)}>
                   {c.header}
@@ -51,7 +51,7 @@ export function DataTable<T>({ columns, rows, getRowId, renderMobile, loading, e
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={getRowId(row)} className="border-b border-border last:border-0 hover:bg-surface/50">
+              <tr key={getRowId(row)} className="border-b border-border/60 last:border-0 transition-colors hover:bg-tint-indigo/40">
                 {columns.map((c) => (
                   <td key={c.header} className={cn("px-4 py-3 align-middle", c.className)}>
                     {c.cell(row)}

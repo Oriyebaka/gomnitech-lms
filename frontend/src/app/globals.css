@@ -24,6 +24,30 @@
   --ink-foreground: #ffffff;
   --surface: #f5f7fd;
 
+  /* Dashboard canvas — a warm sand rather than the cool #f5f7fd used on the public
+     site. Tinted, color-blocked cards sit on this; a cold gray canvas under white
+     cards is what made the dashboard read as generic. */
+  --canvas: #f2efe9;
+
+  /* Card tints + their on-tint ink. Each dashboard card takes one so the grid reads
+     as a composition instead of a row of identical white boxes. Every pairing below
+     was contrast-checked against its own tint, not assumed. */
+  --tint-indigo: #e7eafc;
+  --on-indigo: #1b2a86;
+  --tint-teal: #d9f2ee;
+  --on-teal: #0d6b60;
+  --tint-violet: #eae5fb;
+  --on-violet: #4a2f9e;
+  --tint-coral: #fde8df;
+  --on-coral: #a43a16;
+
+  /* Ordinal ramp for training level (beginner → advanced). Sequential, not
+     categorical: level is ordered, so it gets one hue in three steps. Stepped to
+     clear the normal-vision ΔE floor and to carry white labels (>= 3:1). */
+  --level-1: #7d8ee9;
+  --level-2: #2f43c6;
+  --level-3: #141d66;
+
   --muted: #f1f3f9;
   --muted-foreground: #5b6478;
   --accent: #1fb6a6;
@@ -49,6 +73,20 @@
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-surface: var(--surface);
+  --color-canvas: var(--canvas);
+
+  --color-tint-indigo: var(--tint-indigo);
+  --color-on-indigo: var(--on-indigo);
+  --color-tint-teal: var(--tint-teal);
+  --color-on-teal: var(--on-teal);
+  --color-tint-violet: var(--tint-violet);
+  --color-on-violet: var(--on-violet);
+  --color-tint-coral: var(--tint-coral);
+  --color-on-coral: var(--on-coral);
+
+  --color-level-1: var(--level-1);
+  --color-level-2: var(--level-2);
+  --color-level-3: var(--level-3);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);

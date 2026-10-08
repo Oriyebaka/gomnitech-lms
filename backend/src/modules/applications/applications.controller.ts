@@ -22,6 +22,10 @@ export async function statsHandler(_req: Request, res: Response) {
   res.json(await service.applicationStats());
 }
 
+export async function keywordsHandler(_req: Request, res: Response) {
+  res.json(await service.applicationKeywords());
+}
+
 export async function getHandler(req: Request, res: Response) {
   const { id } = idParamSchema.parse(req.params);
   const application = await service.getApplication(id, req.scope ?? {});

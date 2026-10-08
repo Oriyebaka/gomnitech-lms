@@ -144,6 +144,47 @@ export async function applicationStats() {
   return { total, byStatus };
 }
 
+// Function words plus the terms every applicant uses by definition — they'd
+// otherwise dominate the cloud and say nothing about what applicants actually want.
+const KEYWORD_STOPWORDS = new Set([
+  "a","about","after","all","also","am","an","and","any","are","as","at","be","because","been","before","being",
+  "but","by","can","could","did","do","does","doing","for","from","get","getting","had","has","have","having",
+  "he","her","here","him","his","how","i","if","in","into","is","it","its","just","like","make","me","more",
+  "most","my","need","no","not","now","of","on","one","only","or","other","our","out","over","own","really",
+  "same","she","should","so","some","such","than","that","the","their","them","then","there","these","they",
+  "this","those","through","to","too","up","use","using","very","want","wanted","was","way","we","well","were",
+  "what","when","where","which","while","who","why","will","with","would","you","your",
+  "training","course","learn","learning","program","gomnitech",
+]);
+
+/** Most-used words across application motivations — backs the admin word cloud. */
+export async function applicationKeywords(limit = 40) {
+  const rows = await prisma.application.findMany({
+    where: { archivedAt: null, motivation: { not: null } },
+    select: { motivation: true },
+  });
+
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    // Count each word once per application, so one long rambling motivation
+    // can't single-handedly inflate a term across the whole cloud.
+    const seen = new Set(
+      (row.motivation ?? "")
+        .toLowerCase()
+        .split(/[^a-z]+/)
+        .filter((w) => w.length > 3 && !KEYWORD_STOPWORDS.has(w))
+    );
+    for (const word of seen) counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+
+  return {
+    keywords: [...counts.entries()]
+      .map(([word, count]) => ({ word, count }))
+      .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word))
+      .slice(0, limit),
+  };
+}
+
 /** `scope` is the forced where from scopeToOwner — students only ever reach their own rows. */
 export async function getApplication(id: string, scope: Record<string, unknown>) {
   const application = await prisma.application.findFirst({

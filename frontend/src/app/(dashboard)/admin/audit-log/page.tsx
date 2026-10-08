@@ -96,7 +96,7 @@ function AuditLogTable() {
         <p className="mt-1 text-sm text-muted-foreground">Every create, update and delete, with who did it and from where.</p>
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-card">
+      <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)]">
         <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
           <select aria-label="Model" value={filters.model ?? ""} onChange={(e) => update("model", e.target.value)} className={CONTROL}>
             <option value="">All models</option>
@@ -197,7 +197,7 @@ function AuditLogTable() {
               {viewing?.action} {viewing?.model}
             </DialogTitle>
           </DialogHeader>
-          <pre className="overflow-x-auto rounded-lg bg-surface p-3 text-xs text-foreground/85">
+          <pre className="overflow-x-auto rounded-xl bg-muted/60 p-3 text-xs text-foreground/85">
             {viewing ? JSON.stringify(viewing.diff, null, 2) : ""}
           </pre>
         </DialogContent>

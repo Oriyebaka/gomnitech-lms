@@ -84,6 +84,10 @@ export function applicationStats() {
   return api.get<{ total: number; byStatus: Partial<Record<ApplicationStatus, number>> }>("/api/applications/stats");
 }
 
+export function applicationKeywords() {
+  return api.get<{ keywords: { word: string; count: number }[] }>("/api/applications/keywords");
+}
+
 export function decideApplication(id: string, input: { status: Decision; note?: string }) {
   return api.patch<{ application: Application }>(`/api/applications/${id}/decision`, input);
 }

@@ -28,9 +28,19 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
 
 export function SeatsChart({ trainings }: { trainings: Training[] }) {
   const wide = useMediaQuery("(min-width: 640px)");
-  const rows: Row[] = trainings.map((t) => ({ title: t.title, seats: t.capacity ?? 0 }));
-  const labelWidth = wide ? 190 : 110;
-  const maxChars = wide ? 28 : 14;
+  // Capacity is optional on Training — a row with none set isn't "0 seats", it's
+  // untracked, and plotting it as a zero-width bar just adds noise to the chart.
+  const rows: Row[] = trainings
+    .filter((t) => t.capacity != null)
+    .map((t) => ({ title: t.title, seats: t.capacity! }));
+  const labelWidth = wide ? 150 : 104;
+  // Kept short enough to stay on one line at the width above — a wrapped axis
+  // label collides with the bar next to it.
+  const maxChars = wide ? 18 : 13;
+
+  if (rows.length === 0) {
+    return <p className="py-10 text-center text-sm text-muted-foreground">No trainings have a capacity set yet.</p>;
+  }
 
   return (
     <div>
@@ -49,7 +59,7 @@ export function SeatsChart({ trainings }: { trainings: Training[] }) {
               tickFormatter={(v: string) => (v.length > maxChars ? `${v.slice(0, maxChars - 1)}…` : v)}
             />
             <Tooltip content={<ChartTooltip />} cursor={{ fill: "var(--muted)" }} />
-            <Bar dataKey="seats" fill={PRIMARY} radius={[0, 4, 4, 0]} maxBarSize={22}>
+            <Bar dataKey="seats" fill={PRIMARY} radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={false}>
               <LabelList dataKey="seats" position="right" fill="var(--foreground)" fontSize={12} />
             </Bar>
           </BarChart>

@@ -47,14 +47,17 @@ function SidebarNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: (
                     href={item.href}
                     onClick={onNavigate}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                      "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                       active
-                        ? "bg-primary text-white shadow-md shadow-primary/25"
-                        : "text-foreground/80 hover:bg-surface hover:text-primary"
+                        ? "bg-ink text-white"
+                        : "text-foreground/75 hover:bg-tint-indigo hover:text-on-indigo"
                     )}
                   >
                     <item.icon className="h-[18px] w-[18px]" />
                     {item.label}
+                    {active && (
+                      <span aria-hidden className="ml-auto h-1.5 w-1.5 rounded-full bg-secondary" />
+                    )}
                   </Link>
                 </li>
               );
@@ -71,7 +74,7 @@ function SidebarFooter() {
     <div className="border-t border-border p-4">
       <Link
         href="/"
-        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/80 hover:bg-surface hover:text-primary"
+        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/75 hover:bg-tint-indigo hover:text-on-indigo"
       >
         <Globe className="h-[18px] w-[18px]" />
         Back to website
@@ -127,7 +130,7 @@ export function AppShell({ variant, children }: { variant: ShellVariant; childre
   }
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-canvas">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-border bg-background lg:flex">
         <div className="flex h-[72px] items-center px-6">
@@ -161,7 +164,7 @@ export function AppShell({ variant, children }: { variant: ShellVariant; childre
                   type="button"
                   aria-label="Close menu"
                   onClick={() => setDrawerOpen(false)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-surface"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-tint-indigo"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -174,21 +177,21 @@ export function AppShell({ variant, children }: { variant: ShellVariant; childre
       </AnimatePresence>
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-border/70 bg-canvas/85 backdrop-blur-xl">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:h-[72px] lg:px-8">
             <button
               type="button"
               aria-label="Open menu"
               aria-expanded={drawerOpen}
               onClick={() => setDrawerOpen(true)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface lg:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <h1 className="truncate text-lg font-bold text-foreground">{title}</h1>
+            <h1 className="truncate text-lg font-bold tracking-tight text-foreground">{title}</h1>
 
             <div className="ml-auto flex items-center gap-3">
-              <div className="flex items-center gap-3 rounded-full border border-border bg-surface py-1 pl-1 pr-1 sm:pr-4">
+              <div className="flex items-center gap-3 rounded-full border border-border bg-card py-1 pl-1 pr-1 sm:pr-4">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-xs font-bold text-white">
                   {initials}
                 </span>

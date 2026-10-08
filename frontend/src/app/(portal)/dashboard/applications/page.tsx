@@ -60,7 +60,7 @@ export default function MyApplicationsPage() {
       {isLoading && (
         <div className="space-y-4">
           {[0, 1].map((i) => (
-            <div key={i} className="h-36 animate-pulse rounded-2xl border border-border bg-card" />
+            <div key={i} className="h-36 animate-pulse rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)]" />
           ))}
         </div>
       )}
@@ -82,7 +82,7 @@ export default function MyApplicationsPage() {
 
       <ul className="space-y-4">
         {applications.map((a) => (
-          <li key={a.id} className="overflow-hidden rounded-2xl border border-border bg-card">
+          <li key={a.id} className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)]">
             <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
               <div className="relative h-32 w-full flex-shrink-0 overflow-hidden rounded-xl bg-muted sm:h-20 sm:w-32">
                 {a.training.coverImage && (
@@ -107,7 +107,7 @@ export default function MyApplicationsPage() {
                 </div>
                 <p className="mt-3 text-sm text-foreground/85">{NEXT_STEP[a.status]}</p>
                 {a.reviewNote && (
-                  <div className="mt-3 flex gap-2 rounded-xl bg-surface p-3 text-sm">
+                  <div className="mt-3 flex gap-2 rounded-2xl bg-tint-indigo/50 p-3 text-sm">
                     <MessageSquareText className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
                     <p className="text-foreground/85">
                       <span className="font-semibold">Note from the team:</span> {a.reviewNote}

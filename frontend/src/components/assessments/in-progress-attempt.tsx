@@ -108,7 +108,7 @@ export function InProgressAttempt({ applicationId, attempt }: { applicationId: s
 
       <ol className="space-y-5">
         {attempt.questions.map((q, index) => (
-          <li key={q.id} className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <li key={q.id} className="rounded-3xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(11_17_36/0.04),0_12px_32px_-24px_rgb(11_17_36/0.25)] p-5 sm:p-6">
             <p className="mb-4 font-semibold text-foreground">
               <span className="text-muted-foreground">{index + 1}.</span> {q.text}
             </p>
