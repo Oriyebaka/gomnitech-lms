@@ -33,7 +33,15 @@ function extractId(result: unknown): string | undefined {
 
 // Unextended client used only for writing audit entries, so the audit write
 // itself never re-enters $allOperations below (which would recurse forever).
-const rawPrisma = new PrismaClient();
+//
+// Cached on globalThis: on a persistent process (a VPS, Render) this module
+// only ever loads once, so the cache is a no-op. On Vercel's serverless
+// functions, module scope is re-evaluated on every cold start but reused
+// across warm invocations of the same instance — without this, a burst of
+// concurrent cold starts would each open their own MongoDB connection pool.
+const globalForPrisma = globalThis as unknown as { __rawPrisma?: PrismaClient };
+const rawPrisma = globalForPrisma.__rawPrisma ?? new PrismaClient();
+globalForPrisma.__rawPrisma = rawPrisma;
 
 /**
  * Atlas connection singleton. Every write (create/update/delete) is mirrored

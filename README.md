@@ -57,38 +57,52 @@ Admin-flow specs are skipped unless you provide credentials in the shell (never 
 
 ## Deployment
 
-Two long-running Node processes on Hostinger (or any VPS) — no Docker, no separate web server in front of
-either one needed, since each already serves its own HTTP.
+**Both on Vercel, as two separate projects from this one repo** — pick a different Root Directory for each.
+Everything runs on Vercel's free Hobby tier; no other platform or paid service required.
 
-**Backend** (`backend/`):
+**Backend project** — Root Directory `backend`. The Express app is NOT run with `app.listen()` here: `backend/api/index.ts`
+exports the Express app directly as a serverless function handler, and `backend/vercel.json` rewrites every
+incoming path to it, so Express still does its own internal routing exactly as it does locally. No framework
+preset, no build command override needed — `package.json`'s `postinstall: prisma generate` runs automatically
+during `npm install`, which is what the Prisma client needs.
 
-```text
-npm install --omit=dev
-npm run db:generate   # Prisma client, after any schema.prisma change
-npx tsc                # compiles to dist/
-node dist/server.js    # or: npm run build && npm run start
-```
+Known tradeoff of this path: `express-rate-limit`'s store is in-memory, and serverless functions don't share
+memory across instances, so the login/signup/assessment-start rate limit is no longer a reliable global limit —
+a burst of requests can land on separate cold instances that don't see each other. Acceptable for a free-tier app
+without real attackers to worry about yet; a shared store (e.g. Upstash Redis) would fix it properly if it ever
+matters, at the cost of a third service.
 
-Set real values for every variable in `.env.example` (`DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL` pointing at
-the deployed frontend origin, `SEED_SUPER_ADMIN_*`, `SMTP_*`). `NODE_ENV=production` tightens the login/signup/
-assessment-start rate limit to 10 requests per 15 minutes (see `backend/src/middleware/rateLimit.ts`). Run
-`npm run db:push` once against the production Atlas cluster, then `npm run db:seed` only on a fresh database —
-it's not idempotent against existing data.
+Env vars to set in the backend project's dashboard (Settings → Environment Variables): everything in
+`backend/.env.example` — `DATABASE_URL`, `JWT_SECRET` (generate your own, e.g. `openssl rand -base64 32` —
+Vercel has no "generate for me" button like some platforms), `JWT_EXPIRES_IN`, `FRONTEND_URL` (the frontend
+project's URL — CORS is strict to it, see CLAUDE.md section 5), `SMTP_*`, and `SEED_SUPER_ADMIN_*` only if you
+run the seed against production. `NODE_ENV=production` tightens the rate limit to 10 req/15 min (vs. 100 in
+dev — see `backend/src/middleware/rateLimit.ts`).
 
-**Frontend** (`frontend/`):
+Before any of this can reach the database: **MongoDB Atlas → Network Access → Allow access from anywhere
+(`0.0.0.0/0`)**. Vercel functions have no fixed outbound IP, so an IP-restricted cluster rejects every connection
+with no useful error on the Vercel side — this is the single most common "it deploys fine but every page 500s"
+cause.
 
-```text
-npm install
-npm run build     # next build --webpack
-npm run start     # serves on :3000 by default; set PORT to change it
-```
+Run `npm run db:push` once against the production Atlas cluster (from your machine, pointed at the same
+`DATABASE_URL`), then `npm run db:seed` only on a fresh database — it's not idempotent against existing data.
 
-Set `NEXT_PUBLIC_API_URL` to the backend's public URL before building — it's baked into the client bundle at
-build time, not read at runtime.
+**Frontend project** — Root Directory `frontend`. Zero-config: Vercel auto-detects Next.js, no config file needed.
+Set `NEXT_PUBLIC_API_URL` to the backend project's URL in its environment variables *before* the first build —
+Next inlines `NEXT_PUBLIC_*` at build time, so changing it later means redeploying, not just restarting. Once both
+projects are live, go back and set the backend's `FRONTEND_URL` to this project's URL, then redeploy the backend
+so CORS actually matches.
 
-Keep both processes running under a process manager (pm2, systemd, or Hostinger's own Node app manager) so they
-restart on crash and on server reboot. There is no shared session store or sticky-session requirement — either
-process can restart independently without affecting the other.
+Note: CORS is strict to one exact origin, so this only covers the frontend's *production* URL — a Vercel preview
+deployment (a different branch, a PR) gets its own random subdomain and won't be able to call the API. Not an
+issue for the one production site; would need a permissive-but-still-closed CORS rule (matching `*.vercel.app`
+for this project specifically) if preview deploys need to hit the real API too.
+
+**Alternative:** the backend is also a plain compiled Node app (`npm run build && node dist/server.js`, via
+`src/server.ts`'s `app.listen()` — untouched, still used for local dev and this path) and the frontend a plain
+Next app (`npm run build && npm run start`), so either can instead run as a long-running process on a regular VPS
+(Hostinger, etc.) or a platform like Render/Railway/Fly that offers one, under a process manager like pm2, with
+no Docker needed. That path doesn't have the rate-limiter caveat above. Same env vars apply either way.
 
 ## Brand assets
 

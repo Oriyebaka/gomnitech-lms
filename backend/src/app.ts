@@ -15,6 +15,14 @@ import { auditLogRouter } from "./modules/audit-log/audit-log.routes";
 
 export const app = express();
 
+// Every real deployment target (Vercel, Render, a VPS behind nginx, …) sits
+// behind exactly one reverse proxy, so req.ip needs X-Forwarded-For to mean
+// anything. Without this, express-rate-limit keys every request under the
+// same proxy IP (one global limit instead of per-client) and newer versions
+// throw outright when they see X-Forwarded-For with trust proxy unset — and
+// the audit log's `ip` column would record the proxy's IP, not the actor's.
+app.set("trust proxy", 1);
+
 app.use(helmet());
 app.use(cors({ origin: env.FRONTEND_URL }));
 app.use(express.json());

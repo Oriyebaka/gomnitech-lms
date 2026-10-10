@@ -251,6 +251,29 @@ test before moving on.
   those live inside `(public)/layout.tsx`), and `MulterError` handling in `errorHandler.ts` (CSV import
   previously fell through to a generic 500 on an oversized file). `frontend/.env.example` was missing entirely
   despite the README already instructing `copy .env.example .env.local`.
+- **Deployment target changed after phase 8 shipped** — twice. First to Vercel (frontend) + Render (backend)
+  instead of the Hostinger VPS this phase's notes originally assumed; then, to avoid paying for or operating a
+  second platform, to **both as separate Vercel projects from this one repo** (Root Directory `frontend` and
+  `backend` respectively). See README "Deployment" for the actual dashboard steps.
+  - The backend is no longer *only* a persistent process. `backend/src/server.ts` (`app.listen()`) still exists
+    and is still what local dev and any future VPS deploy uses — but the Vercel backend project instead uses
+    `backend/api/index.ts`, which exports the Express `app` directly as a serverless function handler (an Express
+    app's call signature already matches what Vercel expects, no adapter needed), with `backend/vercel.json`
+    rewriting every path to it so Express's own internal routing is unchanged. `package.json` gained
+    `postinstall: prisma generate` — serverless platforms don't call `db:generate` for you, and unlike the
+    Render path this one didn't need a devDependencies build-command workaround (Vercel installs them by default).
+  - Going serverless surfaced two real bugs that would have existed on Render too, just less obviously:
+    `app.set("trust proxy", 1)` was missing — every deploy target sits behind a reverse proxy, so without it
+    `req.ip` is wrong, express-rate-limit keys all requests under one proxy IP instead of per-client (or, on
+    newer versions, throws outright), and the audit log's `ip` column would've recorded the proxy, not the actor.
+    Also added a `globalThis`-cached Prisma client (`lib/prisma.ts`) — harmless on a persistent process (the
+    module only loads once anyway) but prevents a burst of concurrent cold starts from each opening their own
+    MongoDB connection pool.
+  - Accepted, not fixed: the rate limiter's in-memory store doesn't survive across serverless instances, so it's
+    no longer a reliable *global* limit on Vercel — see README for why that's an acceptable tradeoff here and
+    what would actually fix it (a shared store, which is a third service). Also, CORS stays strict to one exact
+    origin (`FRONTEND_URL`), so Vercel preview-deploy URLs (different subdomain per branch/PR) can't call the
+    API — only an issue if preview deploys ever need live data, not for the one production site.
 
 ## 10. Assets and content to port
 
