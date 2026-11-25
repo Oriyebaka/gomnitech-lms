@@ -1,6 +1,16 @@
 import { useAuthStore } from "@/lib/store/auth-store";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+// Empty by default: every caller passes an absolute "/api/..." path, so an
+// empty base makes these same-origin requests. That is what the deployed setup
+// wants — the root vercel.json routes /api/* to the backend service behind the
+// one domain, so there is no cross-origin API host to point at (and a Vercel
+// service binding could not help here anyway: bindings resolve in server-side
+// functions at runtime, while these fetches run in the browser and
+// NEXT_PUBLIC_* is inlined at build time).
+//
+// Set NEXT_PUBLIC_API_URL only for a split-origin setup: local dev with the two
+// servers on separate ports (http://localhost:4000), or the plain-VPS path.
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export class ApiError extends Error {
   status: number;

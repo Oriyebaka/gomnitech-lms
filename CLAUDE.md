@@ -254,12 +254,13 @@ test before moving on.
 - **Deployment target changed after phase 8 shipped** — twice. First to Vercel (frontend) + Render (backend)
   instead of the Hostinger VPS this phase's notes originally assumed; then, to avoid paying for or operating a
   second platform, to **both as separate Vercel projects from this one repo** (Root Directory `frontend` and
-  `backend` respectively). See README "Deployment" for the actual dashboard steps.
+  `backend` respectively); then a third time, to **one Vercel project with two services** (see the sub-point
+  below). See README "Deployment" for the actual steps.
   - The backend is no longer *only* a persistent process. `backend/src/server.ts` (`app.listen()`) still exists
     and is still what local dev and any future VPS deploy uses — but the Vercel backend project instead uses
     `backend/api/index.ts`, which exports the Express `app` directly as a serverless function handler (an Express
-    app's call signature already matches what Vercel expects, no adapter needed), with `backend/vercel.json`
-    rewriting every path to it so Express's own internal routing is unchanged. `package.json` gained
+    app's call signature already matches what Vercel expects, no adapter needed), with a `/(.*)` rewrite
+    to it so Express's own internal routing is unchanged. `package.json` gained
     `postinstall: prisma generate` — serverless platforms don't call `db:generate` for you, and unlike the
     Render path this one didn't need a devDependencies build-command workaround (Vercel installs them by default).
   - Going serverless surfaced two real bugs that would have existed on Render too, just less obviously:
@@ -271,9 +272,25 @@ test before moving on.
     MongoDB connection pool.
   - Accepted, not fixed: the rate limiter's in-memory store doesn't survive across serverless instances, so it's
     no longer a reliable *global* limit on Vercel — see README for why that's an acceptable tradeoff here and
-    what would actually fix it (a shared store, which is a third service). Also, CORS stays strict to one exact
-    origin (`FRONTEND_URL`), so Vercel preview-deploy URLs (different subdomain per branch/PR) can't call the
-    API — only an issue if preview deploys ever need live data, not for the one production site.
+    what would actually fix it (a shared store, which is a third service).
+  - **Then collapsed to one Vercel project using services** (root `vercel.json`, `services: { backend, frontend }`).
+    Both still build independently; a top-level rewrite sends `/api/(.*)` to the backend service and `/(.*)` to
+    the frontend, so the whole app lives on one domain. `backend/vercel.json` was deleted and its rewrite moved
+    into the backend service block — Vercel doesn't document whether a nested `vercel.json` inside a service root
+    is still honoured, so the ambiguity is removed rather than relied on. The backend service sets no `framework`
+    (its preset's entrypoint rules are undocumented; the per-service `entrypoint` key is the escape hatch if a
+    build goes wrong).
+    - This made the **CORS preview-deploy problem disappear** instead of being accepted: the API is same-origin
+      with the site, so browser calls never preflight and a preview deploy carries its own API. `cors()` stays
+      in `app.ts` for the split-origin setups only (two-terminal local dev, the VPS path).
+    - `NEXT_PUBLIC_API_URL` is now an **override, not a requirement**: `lib/api/client.ts` defaults to an empty
+      base so its already-absolute `/api/...` paths are same-origin. Set it only for split-origin setups.
+    - **No service bindings.** A binding injects a target's internal URL into the *calling* service's functions,
+      and resolves at runtime in functions only — not at build time, not in middleware, and not in the browser.
+      Every frontend→backend call here is a browser `fetch` (client-driven by design, see section 2: no Next API
+      routes, no server actions), so there is no server-to-server call to bind and the backend must be public.
+      Add a binding on the frontend service the day a server component or route handler calls the API.
+    - `/health` is now mounted at `/api/health` as well, since only `/api/*` routes to the backend service.
 
 ## 10. Assets and content to port
 
