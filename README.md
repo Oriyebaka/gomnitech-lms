@@ -3,13 +3,12 @@
 Training registration, entrance assessment, student portal and admin dashboard for Gomnitech Solutions Ltd.
 See [CLAUDE.md](./CLAUDE.md) for the full build spec — read that first.
 
-Two services that build and run independently and talk over REST. On Vercel they deploy as one project behind one
-domain (see [Deployment](#deployment)); locally they are two processes.
+Two independently deployed services, no shared runtime: the frontend ships to Vercel, the backend to Render.
+See [Deployment](#deployment) for the dashboard steps.
 
 ```text
-backend/      Express API (TypeScript), Prisma 6 on MongoDB Atlas  -> served at /api/*
-frontend/     Next.js 16 App Router (TypeScript)                   -> served at /*
-vercel.json   Declares both as Vercel services and routes between them
+backend/    Express API (TypeScript), Prisma 6 on MongoDB Atlas  -> Render
+frontend/   Next.js 16 App Router (TypeScript)                   -> Vercel
 ```
 
 ## Prerequisites
@@ -33,13 +32,11 @@ npm run dev               # http://localhost:4000
 ```text
 cd frontend
 npm install
-copy .env.example .env.local   # keep NEXT_PUBLIC_API_URL=http://localhost:4000 for this split-port setup
+copy .env.example .env.local   # set NEXT_PUBLIC_API_URL
 npm run dev                     # http://localhost:3000
 ```
 
-Run both in separate terminals during development. Alternatively `vercel dev` from the repo root runs both
-services together with the deployed routing (API on the same origin, under `/api/*`) — leave
-`NEXT_PUBLIC_API_URL` unset for that.
+Run both in separate terminals during development.
 
 ## End-to-end tests
 
@@ -61,87 +58,53 @@ Admin-flow specs are skipped unless you provide credentials in the shell (never 
 
 ## Deployment
 
-**One Vercel project, two services, one domain.** The root [`vercel.json`](./vercel.json) declares a `backend`
-service (root `backend/`) and a `frontend` service (root `frontend/`); the top-level `rewrites` send `/api/*` to
-the backend and everything else to the frontend. Both services build independently and Vercel routes per request.
-Everything still fits the free Hobby tier.
+**Frontend on Vercel, backend on Render — two independent deployments, two origins.**
 
-Because the API is served from the same domain as the site, two things that the older two-project setup needed
-are gone: no cross-origin API host for the frontend to be told about, and no CORS exposure for browser traffic
-(same-origin requests never preflight). `backend/src/app.ts` keeps the `cors()` middleware for the split-origin
-setups below, not for this one.
+**Backend (Render).** `backend/render.yaml` describes a single web service: a persistent Node process
+(`src/server.ts`'s `app.listen()` — the same entry point local dev uses, untouched). Render auto-detects
+`render.yaml` in the repo on first connect ("Blueprint"), or set the dashboard's Root Directory to `backend` by
+hand if you create the service manually instead.
 
-```text
-https://<project>.vercel.app/            -> frontend service (Next.js)
-https://<project>.vercel.app/api/...     -> backend service (Express)
-```
-
-The rewrite passes the path through unchanged — `/api/trainings` reaches Express as `/api/trainings` — so the
-`app.use("/api/…", …)` mounts in `backend/src/app.ts` are exactly right as they stand. The one adjustment made
-for this: the health check is mounted at **both** `/health` and `/api/health`, since only `/api/*` reaches the
-backend service here (a bare `/health` would hit the frontend and 404).
-
-**No service bindings are declared, deliberately.** A binding injects a target service's internal URL into the
-*calling* service's functions, and Vercel resolves it at runtime in functions only — not at build time, not in
-middleware. This app has no server-to-server call to bind: every frontend→backend request is a browser `fetch`
-from `frontend/src/lib/api/client.ts` (client-driven by design — CLAUDE.md forbids Next API routes and server
-actions), and the browser cannot read a service binding. The public `/api/*` rewrite is what connects the two,
-which is also why the backend service must be public rather than internal. If a server component or route handler
-is ever added that calls the API from the server, that is the moment to add
-`"bindings": [{ "type": "service", "service": "backend", "format": "url", "env": "BACKEND_URL" }]` to the
-frontend service and read `process.env.BACKEND_URL` from it.
-
-**Local development.** `vercel dev` from the repo root runs both services together with the production routing,
-so the same-origin `/api/*` paths work locally. The two-terminal flow (`npm run dev` in each directory) still
-works and is still split-origin — that is what `frontend/.env.local`'s `NEXT_PUBLIC_API_URL=http://localhost:4000`
-is for. Leave `NEXT_PUBLIC_API_URL` **unset** on Vercel and under `vercel dev`; the API client defaults to an
-empty base (same-origin) when it is absent.
-
-**Environment variables** (Settings → Environment Variables): everything in `backend/.env.example` —
-`DATABASE_URL`, `JWT_SECRET` (generate your own, e.g. `openssl rand -base64 32`), `JWT_EXPIRES_IN`,
-`FRONTEND_URL`, `SMTP_*`, and `SEED_SUPER_ADMIN_*` only if you run the seed against production.
-`NODE_ENV=production` tightens the rate limit to 10 req/15 min (vs. 100 in dev — see
-`backend/src/middleware/rateLimit.ts`). `FRONTEND_URL` is now the *same* URL as the API's, i.e. the project's own
-domain; it still matters because the transactional emails build portal links from it
-(`backend/src/modules/*/*.emails.ts`).
-
-Vercel's docs do not state whether environment variables in services mode are project-wide or scoped per
-service. Treat that as unverified: check the build/runtime logs on the first deploy and confirm the backend
-service actually sees `DATABASE_URL`.
+- `buildCommand: npm ci --include=dev && npx prisma generate && npm run build`. `--include=dev` is required, not
+  optional: Render sets `NODE_ENV=production`, which makes npm skip devDependencies — and both `typescript` (the
+  build) and the `prisma` CLI (`generate`) live there. Without it the build fails with `tsc: not found`.
+- `startCommand: npm run start` → `node dist/server.js`.
+- `healthCheckPath: /health` (`backend/src/app.ts`) keeps the free instance from being marked unhealthy.
+- Env vars to set in the dashboard (`render.yaml` marks these `sync: false` so they're never read from the repo):
+  `DATABASE_URL`, `FRONTEND_URL` (the Vercel site's URL — CORS is strict to it), `SMTP_*`, and
+  `SEED_SUPER_ADMIN_*` only if you run the seed against production. `JWT_SECRET` is generated once by Render
+  itself (`generateValue: true`); `NODE_ENV=production` and `JWT_EXPIRES_IN=7d` are set directly in the file.
+  `NODE_ENV=production` also tightens the rate limit to 10 req/15 min (vs. 100 in dev — see
+  `backend/src/middleware/rateLimit.ts`).
+- Render injects `PORT` itself; `backend/src/lib/env.ts` reads it with `z.coerce.number()`, so nothing else to set.
 
 **Before any of this can reach the database:** MongoDB Atlas → Network Access → **Allow access from anywhere
-(`0.0.0.0/0`)**. Vercel functions have no fixed outbound IP, so an IP-restricted cluster rejects every connection
-with no useful error on the Vercel side — the single most common "it deploys fine but every page 500s" cause.
+(`0.0.0.0/0`)**. Render's free plan has no fixed outbound IP, so an IP-restricted cluster rejects every connection
+with no useful error on the Render side — the single most common "it deploys fine but every request 500s" cause.
 
 Run `npm run db:push` once against the production Atlas cluster (from your machine, pointed at the same
 `DATABASE_URL`), then `npm run db:seed` only on a fresh database — it is not idempotent against existing data.
 
-**How the backend service is built — verify this on the first deploy.** The `backend` service carries no
-`framework` key and keeps the service-level rewrite `/(.*)` → `/api/index` that the standalone backend project
-used, so `backend/api/index.ts` (which default-exports the Express `app` as a serverless handler) stays the
-entrypoint and `src/server.ts`'s `app.listen()` stays unused on Vercel. `package.json`'s
-`postinstall: prisma generate` runs during `npm install`, which is what the Prisma client needs.
+**Frontend (Vercel).** Root Directory `frontend`. Zero-config: Vercel auto-detects Next.js, no config file needed.
+Set `NEXT_PUBLIC_API_URL` to the Render service's URL in the project's environment variables *before* the first
+build — Next inlines `NEXT_PUBLIC_*` at build time, so changing it later means redeploying, not just restarting.
+Once both are live, go back and set the backend's `FRONTEND_URL` on Render to this project's URL, then redeploy
+the backend so CORS actually matches.
 
-Vercel's services docs do not document how its Express framework preset picks an entrypoint (whether it expects
-`app.listen()`, a default-exported handler, `package.json` `main`/`start`, or an explicit `entrypoint`), so this
-config deliberately avoids depending on the preset. If a deploy shows the backend being built the wrong way,
-the documented knob is a per-service `entrypoint` (`"entrypoint": "api/index.ts"`) — check the build log rather
-than guessing.
+**CORS is load-bearing here, not optional.** The two services are on different origins, so every browser call
+from `frontend/src/lib/api/client.ts` crosses origins; `backend/src/app.ts`'s `cors({ origin: env.FRONTEND_URL })`
+is strict to one exact origin. That means a Vercel *preview* deployment (a different branch or PR, its own random
+subdomain) can't call the API — not an issue for the one production site, but worth knowing if preview deploys
+ever need live data. Fixing that would mean a permissive-but-still-closed rule (matching `*.vercel.app` for this
+project specifically), not opening CORS wide.
 
-Known tradeoff, unchanged by this move: `express-rate-limit`'s store is in-memory and serverless instances do not
-share memory, so the login/signup/assessment-start limit is not a reliable *global* limit. Acceptable for a
-free-tier app without real attackers yet; a shared store (e.g. Upstash Redis) would fix it properly, at the cost
-of a third service.
+**Known tradeoff:** Render's free plan spins the instance down when idle, so the first request after a quiet
+period pays a cold-start delay. A paid "always on" instance removes it if that matters.
 
-One thing this setup fixes for free: preview deployments. Under the old two-project split, CORS was pinned to one
-exact origin, so a preview deploy's random subdomain could not call the API. Now the API travels with the
-deployment on the same origin, so previews work without a CORS rule.
-
-**Alternative:** the backend is still a plain compiled Node app (`npm run build && node dist/server.js`, via
-`src/server.ts`'s `app.listen()`) and the frontend a plain Next app (`npm run build && npm run start`), so either
-can instead run as a long-running process on a VPS (Hostinger, etc.) or a platform like Render/Railway/Fly under
-a process manager such as pm2, no Docker needed. That path has no rate-limiter caveat. It *is* split-origin, so
-set `NEXT_PUBLIC_API_URL` and `FRONTEND_URL` to the two real hosts there.
+**Alternative (unused by the two deploys above, but still here):** both services are also plain long-running
+processes, so either can run instead under a process manager such as pm2 on a regular VPS (Hostinger, etc.), with
+no Docker needed — `npm run build && node dist/server.js` for the backend, `npm run build && npm run start` for
+the frontend. Same env vars apply.
 
 ## Brand assets
 

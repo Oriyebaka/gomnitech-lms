@@ -24,10 +24,10 @@ export const app = express();
 app.set("trust proxy", 1);
 
 app.use(helmet());
-// On Vercel the frontend and the API are one origin (the root vercel.json
-// routes /api/* to this service), so browser calls are same-origin and never
-// preflight. CORS still matters for the split-origin setups: local dev with
-// two terminals (:3000 -> :4000) and the plain-VPS path.
+// Frontend (Vercel) and backend (Render) are two different origins, so every
+// browser call crosses origins and CORS is load-bearing, not a fallback.
+// Strict to one exact origin — see README "Deployment" for the preview-deploy
+// tradeoff that implies.
 app.use(cors({ origin: env.FRONTEND_URL }));
 app.use(express.json());
 
@@ -35,10 +35,7 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
   runWithRequestContext({ actorId: null, ip: req.ip ?? null }, next);
 });
 
-// Both paths: only /api/* is routed to this service in services mode, so the
-// bare /health would land on the frontend there. /health stays for local dev
-// and the long-running-process deploy path.
-app.get(["/health", "/api/health"], (_req: Request, res: Response) => {
+app.get("/health", (_req: Request, res: Response) => {
   res.json({ status: "ok", service: "gomnitech-lms-backend" });
 });
 

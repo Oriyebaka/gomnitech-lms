@@ -251,11 +251,13 @@ test before moving on.
   those live inside `(public)/layout.tsx`), and `MulterError` handling in `errorHandler.ts` (CSV import
   previously fell through to a generic 500 on an oversized file). `frontend/.env.example` was missing entirely
   despite the README already instructing `copy .env.example .env.local`.
-- **Deployment target changed after phase 8 shipped** — twice. First to Vercel (frontend) + Render (backend)
-  instead of the Hostinger VPS this phase's notes originally assumed; then, to avoid paying for or operating a
-  second platform, to **both as separate Vercel projects from this one repo** (Root Directory `frontend` and
-  `backend` respectively); then a third time, to **one Vercel project with two services** (see the sub-point
-  below). See README "Deployment" for the actual steps.
+- **Deployment target changed after phase 8 shipped** — four times so far. First to Vercel (frontend) + Render
+  (backend) instead of the Hostinger VPS this phase's notes originally assumed; then, to avoid paying for or
+  operating a second platform, to **both as separate Vercel projects from this one repo** (Root Directory
+  `frontend` and `backend` respectively); then to **one Vercel project with two services** (see that sub-point
+  below); then back to **Vercel (frontend) + Render (backend)** — the user couldn't get the two-service Vercel
+  setup to deploy, so the simpler, previously-working split was restored rather than debugged further. See
+  README "Deployment" for the actual steps currently in force.
   - The backend is no longer *only* a persistent process. `backend/src/server.ts` (`app.listen()`) still exists
     and is still what local dev and any future VPS deploy uses — but the Vercel backend project instead uses
     `backend/api/index.ts`, which exports the Express `app` directly as a serverless function handler (an Express
@@ -291,6 +293,14 @@ test before moving on.
       routes, no server actions), so there is no server-to-server call to bind and the backend must be public.
       Add a binding on the frontend service the day a server component or route handler calls the API.
     - `/health` is now mounted at `/api/health` as well, since only `/api/*` routes to the backend service.
+  - **Superseded.** The services setup above never got a working deploy, so it was reverted rather than debugged
+    further: root `vercel.json` and `backend/api/index.ts` were deleted, and `backend/render.yaml` restored
+    (same shape as the earlier Render config, recovered from git history). `backend/src/app.ts` is back to a
+    single `/health` route and `cors()` is load-bearing again, not a split-origin fallback — the two services are
+    genuinely cross-origin now. `frontend/src/lib/api/client.ts` no longer defaults to an empty (same-origin)
+    base; `NEXT_PUBLIC_API_URL` must be set to the Render URL in both local dev and the Vercel project. The
+    CORS/preview-deploy tradeoff this section's earlier Vercel-only passage described is back in effect: see
+    README "Deployment".
 
 ## 10. Assets and content to port
 
