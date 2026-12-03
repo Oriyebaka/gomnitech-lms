@@ -91,8 +91,8 @@ function LoginForm() {
           </Link>
           <p>
             Don&apos;t have an account?{" "}
-            <Link href="/signup" className="text-primary underline underline-offset-4">
-              Sign up
+            <Link href="/apply" className="text-primary underline underline-offset-4">
+              Apply for training
             </Link>
           </p>
         </div>

@@ -27,6 +27,43 @@ npm run db:seed          # SUPER_ADMIN + 3 sample trainings + 1 sample assessmen
 npm run dev               # http://localhost:4000
 ```
 
+`googleapis` was added to `backend/package.json` for the Google Sheets integration below but could not be
+installed from the session that added it (package installs need explicit permission there) — run `npm install`
+once to materialize it before `npm run dev`/`npm run build` will succeed.
+
+## Payment & registration setup
+
+New applicants now pay a registration fee via Paystack and fill a registration form before an account is created
+— see [CLAUDE.md](./CLAUDE.md) section 9a for the full flow. Two things to set up:
+
+**Paystack** — create an account at [paystack.com](https://paystack.com), then from the dashboard: Settings → API
+Keys & Webhooks → copy the **Secret Key** (test key while developing, live key in production) into
+`PAYSTACK_SECRET_KEY`. Nothing else is needed — this is the hosted-checkout integration, so no public key or
+frontend SDK is involved; the backend calls Paystack's REST API directly with the secret key.
+
+**Google Sheets** — the registration form's content is written here, not to MongoDB. To set it up:
+1. Go to [console.cloud.google.com](https://console.cloud.google.com), create a project (or reuse one).
+2. **APIs & Services → Library** → search "Google Sheets API" → Enable.
+3. **APIs & Services → Credentials** → Create Credentials → **Service Account**. Give it any name; no roles
+   needed at the project level.
+4. Open the new service account → **Keys** → Add Key → Create new key → **JSON**. This downloads a JSON file —
+   keep it secret, it's a credential.
+5. From that JSON file: copy `client_email` into `GOOGLE_SERVICE_ACCOUNT_EMAIL`, and `private_key` into
+   `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` exactly as it appears (its `\n` escapes are converted back to real
+   newlines in code — don't manually reformat it).
+6. Create a new Google Sheet. Add a tab literally named **Registrations** with a header row matching
+   `backend/src/lib/sheets.ts`'s `REGISTRATION_SHEET_HEADER` (Submitted at, Name, Email, Phone, Training, Level,
+   Has internet access, Has a PC, Motivation, Payment reference, Amount paid).
+7. **Share** the sheet with the service account's email (from step 5) as an **Editor** — this is the step people
+   usually miss; a service account has no access to a sheet until it's explicitly shared with it, same as sharing
+   with a person.
+8. Copy the sheet's ID from its URL (`https://docs.google.com/spreadsheets/d/<THIS PART>/edit`) into
+   `GOOGLE_SHEETS_SPREADSHEET_ID`.
+
+Both integrations degrade the same way the rest of the app does when unconfigured (see `lib/mailer.ts`'s SMTP
+fallback): missing env vars don't crash the app at boot, but `/api/payments/*` and `/api/registrations` return a
+clear 503 until they're set.
+
 ## Frontend setup
 
 ```text

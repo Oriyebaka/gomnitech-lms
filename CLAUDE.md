@@ -302,6 +302,80 @@ test before moving on.
     CORS/preview-deploy tradeoff this section's earlier Vercel-only passage described is back in effect: see
     README "Deployment".
 
+## 9a. Post-v1: registration-fee flow (replaces self-service apply + the assessment gate)
+
+Added after phase 9 shipped, at the user's explicit request — this **reopens two things section 8 marked out of
+scope for v1** (payments, and storing applicant data outside the database). Noted here rather than silently
+changed, per section 12's rule to say so and update this file when a decision changes.
+
+**What changed, end to end:**
+- Self-signup is gone. `POST /api/auth/signup` and the public `/signup` page no longer exist. The only way to get
+  a `STUDENT` account is to pay, fill the registration form, and click the emailed verification link.
+- The entrance-assessment gate is dropped for this flow — new applicants go straight from payment + registration
+  to admin review. The existing Assessment/Question admin CRUD and the attempt-taking flow (sections 6–7) are
+  untouched and still reachable; they're just never triggered automatically for these applications. An admin can
+  still attach one manually if ever wanted later.
+- The registration form's actual content (name, phone, PC/internet access, motivation) is written to a Google
+  Sheet, **not MongoDB** — this is a deliberate exception to section 5's usual "everything lives in Postgres...
+  Mongo" assumption. What *is* in Mongo is the minimum needed to make the rest of the app work unchanged:
+  - `Application` gets a new optional `paymentReference` field (cross-reference only; `motivation` is left `null`
+    for applications created this way — the real content is in the Sheet).
+  - A new `RegistrationInvite` model (same hashed-single-use-token shape as `User.passwordResetTokenHash`) holds
+    just enough — name, email, phone, trainingId, levelSelected, the Paystack reference, a token hash, expiry,
+    consumed-at — to validate the emailed link and create the `User` + `Application` once it's redeemed. It is
+    infrastructure, not "the form," so it doesn't conflict with "stored in Sheets, not in our database."
+- **The old authenticated `POST /api/applications` endpoint (apply while logged in) was removed outright**, not
+  just left unused — leaving it would have let an existing `STUDENT` apply to a *second* training without paying,
+  since it never checked payment. Reapplying now goes through the same payment flow; `submitRegistration`
+  branches on whether the paying email already has an account (if so, it creates the `Application` immediately
+  against the existing user and skips the invite/account-creation step entirely).
+
+**New flow, concretely:**
+1. `/apply` (public, no login) — collects name/email/phone/training/level, calls `POST /api/payments/initialize`,
+   redirects the browser to Paystack's hosted checkout (`authorization_url`). Nothing card-related ever touches
+   our frontend or backend.
+2. Paystack redirects back to `/apply/register?reference=...`. That page calls `GET /api/payments/verify/:reference`
+   to confirm payment before rendering the registration form (motivation, "do you have internet access?", "do you
+   have a PC?"). Submitting calls `POST /api/registrations`, which **re-verifies the payment server-side again**
+   (the earlier GET is only for UX gating, never trusted alone), appends the row to Sheets, and either:
+   - creates a `RegistrationInvite` and emails an account-creation link (new email), or
+   - creates the `Application` immediately against the existing account (email already has a `User`).
+3. `/create-account?token=...` (replaces `/signup`) — sets a password, which both verifies the email (only the
+   real inbox owner has the link) and creates the `User` + `Application` (`PENDING`) in one step, then logs them
+   in and sends them to `/dashboard`. From there, everything already built (admin accept/reject/waitlist,
+   enrollment-on-accept, student "my applications") works exactly as before.
+
+**Nav/routing changes:** the public header no longer shows Login/Signup to logged-out visitors — only a single
+"Apply" button. A logged-in user still sees a "Dashboard" button (that's not a discovery risk; they're already
+authenticated). Returning students reach `/login` via a small link in the footer instead. `/login` itself was
+**not** moved to an obscure path: the actual security boundary here is already the bearer-JWT + per-request
+re-authentication (section 5), not the URL — a guessed `/login` or `/dashboard` reveals nothing without valid
+credentials, since every bit of data comes from an API call that re-checks auth server-side. Treat "someone does
+not just guess" as addressed by removing the *advertised* entry points, not by security-through-obscurity on the
+routes themselves.
+
+**New dependencies:**
+- `googleapis` (backend) — official Google API client, needed for the Sheets integration. Added to
+  `backend/package.json`; **run `npm install` in `backend/` to materialize it** — it couldn't be installed from
+  this session (package installs need explicit permission here).
+- No new frontend dependency for Paystack — it's the hosted-checkout ("Standard") integration, called via plain
+  `fetch` against Paystack's REST API server-side (`lib/paystack.ts`), so only a secret key is needed, never a
+  public key or SDK in the browser.
+
+**New env vars** (backend, all optional like `SMTP_*` — missing ones 503 the relevant route instead of crashing
+the app at boot): `PAYSTACK_SECRET_KEY`, `REGISTRATION_FEE_NGN` (default `25000`), `GOOGLE_SHEETS_SPREADSHEET_ID`,
+`GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`. See README "Payment & registration setup"
+for how to obtain each.
+
+**Known follow-up work, not done in this pass:**
+- `frontend/e2e/*.spec.ts` still exercise the old self-signup and direct-apply flows and will fail or need
+  rewriting against the new one (pay → register → verify-email → dashboard). Not attempted here — a Paystack test
+  transaction and a test Google Sheet would be needed to automate it end to end.
+- Public-site copy mentioning "entrance assessment" was updated on the home page and training-detail page; a few
+  secondary pages (`trainings`, `contact`) may still reference it and are worth a pass.
+- No refund logic exists for a rejected/waitlisted applicant who already paid — not asked for, flagging it as a
+  real gap since money changed hands before a decision was made.
+
 ## 10. Assets and content to port
 
 From the old PHP prototype (`gomnitech_lms.zip`), reuse:

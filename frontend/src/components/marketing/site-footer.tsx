@@ -80,6 +80,12 @@ export function SiteFooter() {
             <Link href="/contact" className="hover:text-secondary">
               Contact
             </Link>
+            {/* The only login entry point in the public nav — deliberately
+                low-visibility (CLAUDE.md section 9): new accounts are invite
+                only, so this is here only for students who already have one. */}
+            <Link href="/login" className="hover:text-secondary">
+              Student login
+            </Link>
           </div>
         </div>
       </div>

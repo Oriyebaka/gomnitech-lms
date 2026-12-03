@@ -1,9 +1,8 @@
 import type { ApplicationStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../lib/errors";
-import { sendApplicationReceivedEmail, sendAssessmentReadyEmail, sendDecisionEmail } from "./applications.emails";
-import type { CreateApplicationInput, DecisionInput, ListApplicationsQuery } from "./applications.schema";
-import { findMatchingAssessment } from "../assessments/assessments.service";
+import { sendDecisionEmail } from "./applications.emails";
+import type { DecisionInput, ListApplicationsQuery } from "./applications.schema";
 
 const INCLUDE = {
   training: { select: { id: true, title: true, slug: true, level: true, coverImage: true, startDate: true } },
@@ -28,43 +27,6 @@ async function notify(task: Promise<void>) {
     // A failed email must never undo the application change itself.
     console.error("[applications] email failed", err);
   }
-}
-
-export async function createApplication(userId: string, input: CreateApplicationInput) {
-  const training = await prisma.training.findFirst({
-    where: { id: input.trainingId, isActive: true, archivedAt: null },
-  });
-  if (!training) throw new AppError(404, "NOT_FOUND", "This training is not open for applications");
-
-  const existing = await prisma.application.findFirst({
-    where: { userId, trainingId: training.id, archivedAt: null, status: { not: "REJECTED" } },
-  });
-  if (existing) {
-    throw new AppError(409, "ALREADY_APPLIED", "You already have an application for this training");
-  }
-
-  const application = await prisma.application.create({
-    data: {
-      userId,
-      trainingId: training.id,
-      levelSelected: input.levelSelected,
-      motivation: input.motivation,
-      status: "PENDING",
-      reviewedById: null,
-      reviewNote: null,
-      archivedAt: null,
-    },
-    include: INCLUDE,
-  });
-
-  await notify(sendApplicationReceivedEmail(application.user, training.title));
-
-  const assessment = await findMatchingAssessment(training.id, input.levelSelected);
-  if (assessment) {
-    await notify(sendAssessmentReadyEmail(application.user, training.title, assessment.durationMinutes));
-  }
-
-  return application;
 }
 
 export function listMyApplications(userId: string) {

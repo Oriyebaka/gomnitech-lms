@@ -4,7 +4,6 @@ import { validateBody } from "../../middleware/validate";
 import { authenticate } from "../../middleware/authenticate";
 import { authRateLimit } from "../../middleware/rateLimit";
 import {
-  signupSchema,
   loginSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
@@ -15,7 +14,9 @@ import * as authController from "./auth.controller";
 
 export const authRouter = Router();
 
-authRouter.post("/signup", authRateLimit, validateBody(signupSchema), asyncHandler(authController.signupHandler));
+// Self-signup removed (post-v1 — see CLAUDE.md section 9): accounts are now
+// created only via modules/registrations' emailed invite link, which runs
+// after payment and the registration form. See registrations.routes.ts.
 authRouter.post("/login", authRateLimit, validateBody(loginSchema), asyncHandler(authController.loginHandler));
 authRouter.post(
   "/forgot-password",

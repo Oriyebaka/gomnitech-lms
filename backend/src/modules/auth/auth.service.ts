@@ -6,7 +6,6 @@ import { signToken } from "../../lib/jwt";
 import { AppError } from "../../lib/errors";
 import { sendPasswordResetEmail } from "./auth.emails";
 import type {
-  SignupInput,
   LoginInput,
   ForgotPasswordInput,
   ResetPasswordInput,
@@ -16,6 +15,9 @@ import type {
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
+// toPublicUser is also used by modules/registrations (account creation moved
+// there — see CLAUDE.md section 9) rather than imported from here, to avoid a
+// cross-module dependency for one small function; keep both copies in sync.
 function toPublicUser(user: User) {
   return {
     id: user.id,
@@ -26,33 +28,6 @@ function toPublicUser(user: User) {
     isActive: user.isActive,
     lastLoginAt: user.lastLoginAt,
   };
-}
-
-export async function signup(input: SignupInput) {
-  const existing = await prisma.user.findUnique({ where: { email: input.email } });
-  if (existing) {
-    throw new AppError(409, "EMAIL_IN_USE", "An account with this email already exists");
-  }
-
-  const passwordHash = await hashPassword(input.password);
-
-  const user = await prisma.user.create({
-    data: {
-      name: input.name,
-      email: input.email,
-      phone: input.phone ?? null,
-      passwordHash,
-      role: "STUDENT",
-      isActive: true,
-      lastLoginAt: null,
-      passwordResetTokenHash: null,
-      passwordResetExpiresAt: null,
-      archivedAt: null,
-    },
-  });
-
-  const token = signToken({ sub: user.id });
-  return { token, user: toPublicUser(user) };
 }
 
 export async function login(input: LoginInput) {

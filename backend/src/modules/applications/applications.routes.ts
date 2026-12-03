@@ -4,7 +4,7 @@ import { authenticate } from "../../middleware/authenticate";
 import { requireRole } from "../../middleware/requireRole";
 import { scopeToOwner } from "../../middleware/scope";
 import { validateBody, validateQuery } from "../../middleware/validate";
-import { createApplicationSchema, decisionSchema, listApplicationsQuerySchema } from "./applications.schema";
+import { decisionSchema, listApplicationsQuerySchema } from "./applications.schema";
 import * as controller from "./applications.controller";
 import { attemptRouter } from "../attempts/attempts.routes";
 
@@ -14,12 +14,11 @@ export const applicationsRouter = Router();
 
 applicationsRouter.use(authenticate);
 
-applicationsRouter.post(
-  "/",
-  requireRole("STUDENT"),
-  validateBody(createApplicationSchema),
-  asyncHandler(controller.createHandler)
-);
+// Self-service "apply while logged in" removed (post-v1 — see CLAUDE.md
+// section 9): every Application is now created by modules/registrations,
+// which requires a confirmed Paystack payment first. Leaving this endpoint in
+// would have let an existing STUDENT apply to a second training without
+// paying.
 applicationsRouter.get("/mine", requireRole("STUDENT"), asyncHandler(controller.mineHandler));
 
 applicationsRouter.get("/stats", requireRole(...STAFF), asyncHandler(controller.statsHandler));

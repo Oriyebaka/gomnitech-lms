@@ -19,6 +19,18 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.string().optional(),
+
+  // Registration-fee flow (post-v1 — see CLAUDE.md section 9). Optional, like
+  // SMTP_*: missing in dev shouldn't block the whole app from starting, but
+  // lib/paystack.ts and lib/sheets.ts throw a clear 503 if a route needs one
+  // of these and it isn't set.
+  PAYSTACK_SECRET_KEY: z.string().optional(),
+  REGISTRATION_FEE_NGN: z.coerce.number().default(25000),
+  GOOGLE_SHEETS_SPREADSHEET_ID: z.string().optional(),
+  GOOGLE_SERVICE_ACCOUNT_EMAIL: z.string().email().optional(),
+  // Paste the service account JSON's "private_key" value verbatim (its \n
+  // escapes are converted back to real newlines in lib/sheets.ts).
+  GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
