@@ -14,7 +14,7 @@ import { TiltCard } from "@/components/motion/tilt-card";
 import { cn } from "@/lib/utils";
 
 const NEXT_STEPS = [
-  { icon: ClipboardCheck, text: "Take a timed entrance assessment after you apply." },
+  { icon: ClipboardCheck, text: "Pay the registration fee and complete the registration form." },
   { icon: Layers, text: "Get placed in the class that matches your level." },
   { icon: GraduationCap, text: "Complete the program and certify for a token fee." },
 ];

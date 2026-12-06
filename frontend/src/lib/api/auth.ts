@@ -6,9 +6,8 @@ interface AuthResponse {
   user: AuthUser;
 }
 
-export function signup(input: { name: string; email: string; phone?: string; password: string }) {
-  return api.post<AuthResponse>("/api/auth/signup", input);
-}
+// Self-signup removed (post-v1 — see CLAUDE.md section 9) — accounts are
+// created via lib/api/registrations.ts's redeemInvite instead.
 
 export function login(input: { email: string; password: string }) {
   return api.post<AuthResponse>("/api/auth/login", input);

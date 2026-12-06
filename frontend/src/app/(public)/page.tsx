@@ -48,9 +48,9 @@ const SERVICES = [
 ];
 
 const STEPS = [
-  { icon: UserPlus, title: "Apply", body: "Create an account and choose the training that fits your goals." },
-  { icon: ClipboardCheck, title: "Take the assessment", body: "A timed entrance test measures your current cybersecurity level." },
-  { icon: Layers, title: "Get placed", body: "Join a beginner, intermediate or advanced class based on your result." },
+  { icon: UserPlus, title: "Apply", body: "Pay the registration fee and tell us which training fits your goals." },
+  { icon: ClipboardCheck, title: "Register", body: "Fill out your registration form and verify your email." },
+  { icon: Layers, title: "Get placed", body: "Our team reviews registrations and places you in a beginner, intermediate or advanced class." },
   { icon: GraduationCap, title: "Get certified", body: "Complete the program and certify for a token fee." },
 ];
 

@@ -3,11 +3,12 @@
 Training registration, entrance assessment, student portal and admin dashboard for Gomnitech Solutions Ltd.
 See [CLAUDE.md](./CLAUDE.md) for the full build spec — read that first.
 
-Two independently deployed services, no shared runtime:
+Two independently deployed services, no shared runtime: the frontend ships to Vercel, the backend to Render.
+See [Deployment](#deployment) for the dashboard steps.
 
 ```text
-backend/    Express API (TypeScript), Prisma 6 on MongoDB Atlas
-frontend/   Next.js 16 App Router (TypeScript)
+backend/    Express API (TypeScript), Prisma 6 on MongoDB Atlas  -> Render
+frontend/   Next.js 16 App Router (TypeScript)                   -> Vercel
 ```
 
 ## Prerequisites
@@ -25,6 +26,43 @@ npm run db:push          # sync Prisma schema to Atlas (no migrate on Mongo)
 npm run db:seed          # SUPER_ADMIN + 3 sample trainings + 1 sample assessment
 npm run dev               # http://localhost:4000
 ```
+
+`googleapis` was added to `backend/package.json` for the Google Sheets integration below but could not be
+installed from the session that added it (package installs need explicit permission there) — run `npm install`
+once to materialize it before `npm run dev`/`npm run build` will succeed.
+
+## Payment & registration setup
+
+New applicants now pay a registration fee via Paystack and fill a registration form before an account is created
+— see [CLAUDE.md](./CLAUDE.md) section 9a for the full flow. Two things to set up:
+
+**Paystack** — create an account at [paystack.com](https://paystack.com), then from the dashboard: Settings → API
+Keys & Webhooks → copy the **Secret Key** (test key while developing, live key in production) into
+`PAYSTACK_SECRET_KEY`. Nothing else is needed — this is the hosted-checkout integration, so no public key or
+frontend SDK is involved; the backend calls Paystack's REST API directly with the secret key.
+
+**Google Sheets** — the registration form's content is written here, not to MongoDB. To set it up:
+1. Go to [console.cloud.google.com](https://console.cloud.google.com), create a project (or reuse one).
+2. **APIs & Services → Library** → search "Google Sheets API" → Enable.
+3. **APIs & Services → Credentials** → Create Credentials → **Service Account**. Give it any name; no roles
+   needed at the project level.
+4. Open the new service account → **Keys** → Add Key → Create new key → **JSON**. This downloads a JSON file —
+   keep it secret, it's a credential.
+5. From that JSON file: copy `client_email` into `GOOGLE_SERVICE_ACCOUNT_EMAIL`, and `private_key` into
+   `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` exactly as it appears (its `\n` escapes are converted back to real
+   newlines in code — don't manually reformat it).
+6. Create a new Google Sheet. Add a tab literally named **Registrations** with a header row matching
+   `backend/src/lib/sheets.ts`'s `REGISTRATION_SHEET_HEADER` (Submitted at, Name, Email, Phone, Training, Level,
+   Has internet access, Has a PC, Motivation, Payment reference, Amount paid).
+7. **Share** the sheet with the service account's email (from step 5) as an **Editor** — this is the step people
+   usually miss; a service account has no access to a sheet until it's explicitly shared with it, same as sharing
+   with a person.
+8. Copy the sheet's ID from its URL (`https://docs.google.com/spreadsheets/d/<THIS PART>/edit`) into
+   `GOOGLE_SHEETS_SPREADSHEET_ID`.
+
+Both integrations degrade the same way the rest of the app does when unconfigured (see `lib/mailer.ts`'s SMTP
+fallback): missing env vars don't crash the app at boot, but `/api/payments/*` and `/api/registrations` return a
+clear 503 until they're set.
 
 ## Frontend setup
 
@@ -57,52 +95,53 @@ Admin-flow specs are skipped unless you provide credentials in the shell (never 
 
 ## Deployment
 
-**Both on Vercel, as two separate projects from this one repo** — pick a different Root Directory for each.
-Everything runs on Vercel's free Hobby tier; no other platform or paid service required.
+**Frontend on Vercel, backend on Render — two independent deployments, two origins.**
 
-**Backend project** — Root Directory `backend`. The Express app is NOT run with `app.listen()` here: `backend/api/index.ts`
-exports the Express app directly as a serverless function handler, and `backend/vercel.json` rewrites every
-incoming path to it, so Express still does its own internal routing exactly as it does locally. No framework
-preset, no build command override needed — `package.json`'s `postinstall: prisma generate` runs automatically
-during `npm install`, which is what the Prisma client needs.
+**Backend (Render).** `backend/render.yaml` describes a single web service: a persistent Node process
+(`src/server.ts`'s `app.listen()` — the same entry point local dev uses, untouched). Render auto-detects
+`render.yaml` in the repo on first connect ("Blueprint"), or set the dashboard's Root Directory to `backend` by
+hand if you create the service manually instead.
 
-Known tradeoff of this path: `express-rate-limit`'s store is in-memory, and serverless functions don't share
-memory across instances, so the login/signup/assessment-start rate limit is no longer a reliable global limit —
-a burst of requests can land on separate cold instances that don't see each other. Acceptable for a free-tier app
-without real attackers to worry about yet; a shared store (e.g. Upstash Redis) would fix it properly if it ever
-matters, at the cost of a third service.
+- `buildCommand: npm ci --include=dev && npx prisma generate && npm run build`. `--include=dev` is required, not
+  optional: Render sets `NODE_ENV=production`, which makes npm skip devDependencies — and both `typescript` (the
+  build) and the `prisma` CLI (`generate`) live there. Without it the build fails with `tsc: not found`.
+- `startCommand: npm run start` → `node dist/server.js`.
+- `healthCheckPath: /health` (`backend/src/app.ts`) keeps the free instance from being marked unhealthy.
+- Env vars to set in the dashboard (`render.yaml` marks these `sync: false` so they're never read from the repo):
+  `DATABASE_URL`, `FRONTEND_URL` (the Vercel site's URL — CORS is strict to it), `SMTP_*`, and
+  `SEED_SUPER_ADMIN_*` only if you run the seed against production. `JWT_SECRET` is generated once by Render
+  itself (`generateValue: true`); `NODE_ENV=production` and `JWT_EXPIRES_IN=7d` are set directly in the file.
+  `NODE_ENV=production` also tightens the rate limit to 10 req/15 min (vs. 100 in dev — see
+  `backend/src/middleware/rateLimit.ts`).
+- Render injects `PORT` itself; `backend/src/lib/env.ts` reads it with `z.coerce.number()`, so nothing else to set.
 
-Env vars to set in the backend project's dashboard (Settings → Environment Variables): everything in
-`backend/.env.example` — `DATABASE_URL`, `JWT_SECRET` (generate your own, e.g. `openssl rand -base64 32` —
-Vercel has no "generate for me" button like some platforms), `JWT_EXPIRES_IN`, `FRONTEND_URL` (the frontend
-project's URL — CORS is strict to it, see CLAUDE.md section 5), `SMTP_*`, and `SEED_SUPER_ADMIN_*` only if you
-run the seed against production. `NODE_ENV=production` tightens the rate limit to 10 req/15 min (vs. 100 in
-dev — see `backend/src/middleware/rateLimit.ts`).
-
-Before any of this can reach the database: **MongoDB Atlas → Network Access → Allow access from anywhere
-(`0.0.0.0/0`)**. Vercel functions have no fixed outbound IP, so an IP-restricted cluster rejects every connection
-with no useful error on the Vercel side — this is the single most common "it deploys fine but every page 500s"
-cause.
+**Before any of this can reach the database:** MongoDB Atlas → Network Access → **Allow access from anywhere
+(`0.0.0.0/0`)**. Render's free plan has no fixed outbound IP, so an IP-restricted cluster rejects every connection
+with no useful error on the Render side — the single most common "it deploys fine but every request 500s" cause.
 
 Run `npm run db:push` once against the production Atlas cluster (from your machine, pointed at the same
-`DATABASE_URL`), then `npm run db:seed` only on a fresh database — it's not idempotent against existing data.
+`DATABASE_URL`), then `npm run db:seed` only on a fresh database — it is not idempotent against existing data.
 
-**Frontend project** — Root Directory `frontend`. Zero-config: Vercel auto-detects Next.js, no config file needed.
-Set `NEXT_PUBLIC_API_URL` to the backend project's URL in its environment variables *before* the first build —
-Next inlines `NEXT_PUBLIC_*` at build time, so changing it later means redeploying, not just restarting. Once both
-projects are live, go back and set the backend's `FRONTEND_URL` to this project's URL, then redeploy the backend
-so CORS actually matches.
+**Frontend (Vercel).** Root Directory `frontend`. Zero-config: Vercel auto-detects Next.js, no config file needed.
+Set `NEXT_PUBLIC_API_URL` to the Render service's URL in the project's environment variables *before* the first
+build — Next inlines `NEXT_PUBLIC_*` at build time, so changing it later means redeploying, not just restarting.
+Once both are live, go back and set the backend's `FRONTEND_URL` on Render to this project's URL, then redeploy
+the backend so CORS actually matches.
 
-Note: CORS is strict to one exact origin, so this only covers the frontend's *production* URL — a Vercel preview
-deployment (a different branch, a PR) gets its own random subdomain and won't be able to call the API. Not an
-issue for the one production site; would need a permissive-but-still-closed CORS rule (matching `*.vercel.app`
-for this project specifically) if preview deploys need to hit the real API too.
+**CORS is load-bearing here, not optional.** The two services are on different origins, so every browser call
+from `frontend/src/lib/api/client.ts` crosses origins; `backend/src/app.ts`'s `cors({ origin: env.FRONTEND_URL })`
+is strict to one exact origin. That means a Vercel *preview* deployment (a different branch or PR, its own random
+subdomain) can't call the API — not an issue for the one production site, but worth knowing if preview deploys
+ever need live data. Fixing that would mean a permissive-but-still-closed rule (matching `*.vercel.app` for this
+project specifically), not opening CORS wide.
 
-**Alternative:** the backend is also a plain compiled Node app (`npm run build && node dist/server.js`, via
-`src/server.ts`'s `app.listen()` — untouched, still used for local dev and this path) and the frontend a plain
-Next app (`npm run build && npm run start`), so either can instead run as a long-running process on a regular VPS
-(Hostinger, etc.) or a platform like Render/Railway/Fly that offers one, under a process manager like pm2, with
-no Docker needed. That path doesn't have the rate-limiter caveat above. Same env vars apply either way.
+**Known tradeoff:** Render's free plan spins the instance down when idle, so the first request after a quiet
+period pays a cold-start delay. A paid "always on" instance removes it if that matters.
+
+**Alternative (unused by the two deploys above, but still here):** both services are also plain long-running
+processes, so either can run instead under a process manager such as pm2 on a regular VPS (Hostinger, etc.), with
+no Docker needed — `npm run build && node dist/server.js` for the backend, `npm run build && npm run start` for
+the frontend. Same env vars apply.
 
 ## Brand assets
 

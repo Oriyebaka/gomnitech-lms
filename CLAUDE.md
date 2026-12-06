@@ -251,15 +251,18 @@ test before moving on.
   those live inside `(public)/layout.tsx`), and `MulterError` handling in `errorHandler.ts` (CSV import
   previously fell through to a generic 500 on an oversized file). `frontend/.env.example` was missing entirely
   despite the README already instructing `copy .env.example .env.local`.
-- **Deployment target changed after phase 8 shipped** — twice. First to Vercel (frontend) + Render (backend)
-  instead of the Hostinger VPS this phase's notes originally assumed; then, to avoid paying for or operating a
-  second platform, to **both as separate Vercel projects from this one repo** (Root Directory `frontend` and
-  `backend` respectively). See README "Deployment" for the actual dashboard steps.
+- **Deployment target changed after phase 8 shipped** — four times so far. First to Vercel (frontend) + Render
+  (backend) instead of the Hostinger VPS this phase's notes originally assumed; then, to avoid paying for or
+  operating a second platform, to **both as separate Vercel projects from this one repo** (Root Directory
+  `frontend` and `backend` respectively); then to **one Vercel project with two services** (see that sub-point
+  below); then back to **Vercel (frontend) + Render (backend)** — the user couldn't get the two-service Vercel
+  setup to deploy, so the simpler, previously-working split was restored rather than debugged further. See
+  README "Deployment" for the actual steps currently in force.
   - The backend is no longer *only* a persistent process. `backend/src/server.ts` (`app.listen()`) still exists
     and is still what local dev and any future VPS deploy uses — but the Vercel backend project instead uses
     `backend/api/index.ts`, which exports the Express `app` directly as a serverless function handler (an Express
-    app's call signature already matches what Vercel expects, no adapter needed), with `backend/vercel.json`
-    rewriting every path to it so Express's own internal routing is unchanged. `package.json` gained
+    app's call signature already matches what Vercel expects, no adapter needed), with a `/(.*)` rewrite
+    to it so Express's own internal routing is unchanged. `package.json` gained
     `postinstall: prisma generate` — serverless platforms don't call `db:generate` for you, and unlike the
     Render path this one didn't need a devDependencies build-command workaround (Vercel installs them by default).
   - Going serverless surfaced two real bugs that would have existed on Render too, just less obviously:
@@ -271,9 +274,107 @@ test before moving on.
     MongoDB connection pool.
   - Accepted, not fixed: the rate limiter's in-memory store doesn't survive across serverless instances, so it's
     no longer a reliable *global* limit on Vercel — see README for why that's an acceptable tradeoff here and
-    what would actually fix it (a shared store, which is a third service). Also, CORS stays strict to one exact
-    origin (`FRONTEND_URL`), so Vercel preview-deploy URLs (different subdomain per branch/PR) can't call the
-    API — only an issue if preview deploys ever need live data, not for the one production site.
+    what would actually fix it (a shared store, which is a third service).
+  - **Then collapsed to one Vercel project using services** (root `vercel.json`, `services: { backend, frontend }`).
+    Both still build independently; a top-level rewrite sends `/api/(.*)` to the backend service and `/(.*)` to
+    the frontend, so the whole app lives on one domain. `backend/vercel.json` was deleted and its rewrite moved
+    into the backend service block — Vercel doesn't document whether a nested `vercel.json` inside a service root
+    is still honoured, so the ambiguity is removed rather than relied on. The backend service sets no `framework`
+    (its preset's entrypoint rules are undocumented; the per-service `entrypoint` key is the escape hatch if a
+    build goes wrong).
+    - This made the **CORS preview-deploy problem disappear** instead of being accepted: the API is same-origin
+      with the site, so browser calls never preflight and a preview deploy carries its own API. `cors()` stays
+      in `app.ts` for the split-origin setups only (two-terminal local dev, the VPS path).
+    - `NEXT_PUBLIC_API_URL` is now an **override, not a requirement**: `lib/api/client.ts` defaults to an empty
+      base so its already-absolute `/api/...` paths are same-origin. Set it only for split-origin setups.
+    - **No service bindings.** A binding injects a target's internal URL into the *calling* service's functions,
+      and resolves at runtime in functions only — not at build time, not in middleware, and not in the browser.
+      Every frontend→backend call here is a browser `fetch` (client-driven by design, see section 2: no Next API
+      routes, no server actions), so there is no server-to-server call to bind and the backend must be public.
+      Add a binding on the frontend service the day a server component or route handler calls the API.
+    - `/health` is now mounted at `/api/health` as well, since only `/api/*` routes to the backend service.
+  - **Superseded.** The services setup above never got a working deploy, so it was reverted rather than debugged
+    further: root `vercel.json` and `backend/api/index.ts` were deleted, and `backend/render.yaml` restored
+    (same shape as the earlier Render config, recovered from git history). `backend/src/app.ts` is back to a
+    single `/health` route and `cors()` is load-bearing again, not a split-origin fallback — the two services are
+    genuinely cross-origin now. `frontend/src/lib/api/client.ts` no longer defaults to an empty (same-origin)
+    base; `NEXT_PUBLIC_API_URL` must be set to the Render URL in both local dev and the Vercel project. The
+    CORS/preview-deploy tradeoff this section's earlier Vercel-only passage described is back in effect: see
+    README "Deployment".
+
+## 9a. Post-v1: registration-fee flow (replaces self-service apply + the assessment gate)
+
+Added after phase 9 shipped, at the user's explicit request — this **reopens two things section 8 marked out of
+scope for v1** (payments, and storing applicant data outside the database). Noted here rather than silently
+changed, per section 12's rule to say so and update this file when a decision changes.
+
+**What changed, end to end:**
+- Self-signup is gone. `POST /api/auth/signup` and the public `/signup` page no longer exist. The only way to get
+  a `STUDENT` account is to pay, fill the registration form, and click the emailed verification link.
+- The entrance-assessment gate is dropped for this flow — new applicants go straight from payment + registration
+  to admin review. The existing Assessment/Question admin CRUD and the attempt-taking flow (sections 6–7) are
+  untouched and still reachable; they're just never triggered automatically for these applications. An admin can
+  still attach one manually if ever wanted later.
+- The registration form's actual content (name, phone, PC/internet access, motivation) is written to a Google
+  Sheet, **not MongoDB** — this is a deliberate exception to section 5's usual "everything lives in Postgres...
+  Mongo" assumption. What *is* in Mongo is the minimum needed to make the rest of the app work unchanged:
+  - `Application` gets a new optional `paymentReference` field (cross-reference only; `motivation` is left `null`
+    for applications created this way — the real content is in the Sheet).
+  - A new `RegistrationInvite` model (same hashed-single-use-token shape as `User.passwordResetTokenHash`) holds
+    just enough — name, email, phone, trainingId, levelSelected, the Paystack reference, a token hash, expiry,
+    consumed-at — to validate the emailed link and create the `User` + `Application` once it's redeemed. It is
+    infrastructure, not "the form," so it doesn't conflict with "stored in Sheets, not in our database."
+- **The old authenticated `POST /api/applications` endpoint (apply while logged in) was removed outright**, not
+  just left unused — leaving it would have let an existing `STUDENT` apply to a *second* training without paying,
+  since it never checked payment. Reapplying now goes through the same payment flow; `submitRegistration`
+  branches on whether the paying email already has an account (if so, it creates the `Application` immediately
+  against the existing user and skips the invite/account-creation step entirely).
+
+**New flow, concretely:**
+1. `/apply` (public, no login) — collects name/email/phone/training/level, calls `POST /api/payments/initialize`,
+   redirects the browser to Paystack's hosted checkout (`authorization_url`). Nothing card-related ever touches
+   our frontend or backend.
+2. Paystack redirects back to `/apply/register?reference=...`. That page calls `GET /api/payments/verify/:reference`
+   to confirm payment before rendering the registration form (motivation, "do you have internet access?", "do you
+   have a PC?"). Submitting calls `POST /api/registrations`, which **re-verifies the payment server-side again**
+   (the earlier GET is only for UX gating, never trusted alone), appends the row to Sheets, and either:
+   - creates a `RegistrationInvite` and emails an account-creation link (new email), or
+   - creates the `Application` immediately against the existing account (email already has a `User`).
+3. `/create-account?token=...` (replaces `/signup`) — sets a password, which both verifies the email (only the
+   real inbox owner has the link) and creates the `User` + `Application` (`PENDING`) in one step, then logs them
+   in and sends them to `/dashboard`. From there, everything already built (admin accept/reject/waitlist,
+   enrollment-on-accept, student "my applications") works exactly as before.
+
+**Nav/routing changes:** the public header no longer shows Login/Signup to logged-out visitors — only a single
+"Apply" button. A logged-in user still sees a "Dashboard" button (that's not a discovery risk; they're already
+authenticated). Returning students reach `/login` via a small link in the footer instead. `/login` itself was
+**not** moved to an obscure path: the actual security boundary here is already the bearer-JWT + per-request
+re-authentication (section 5), not the URL — a guessed `/login` or `/dashboard` reveals nothing without valid
+credentials, since every bit of data comes from an API call that re-checks auth server-side. Treat "someone does
+not just guess" as addressed by removing the *advertised* entry points, not by security-through-obscurity on the
+routes themselves.
+
+**New dependencies:**
+- `googleapis` (backend) — official Google API client, needed for the Sheets integration. Added to
+  `backend/package.json`; **run `npm install` in `backend/` to materialize it** — it couldn't be installed from
+  this session (package installs need explicit permission here).
+- No new frontend dependency for Paystack — it's the hosted-checkout ("Standard") integration, called via plain
+  `fetch` against Paystack's REST API server-side (`lib/paystack.ts`), so only a secret key is needed, never a
+  public key or SDK in the browser.
+
+**New env vars** (backend, all optional like `SMTP_*` — missing ones 503 the relevant route instead of crashing
+the app at boot): `PAYSTACK_SECRET_KEY`, `REGISTRATION_FEE_NGN` (default `25000`), `GOOGLE_SHEETS_SPREADSHEET_ID`,
+`GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`. See README "Payment & registration setup"
+for how to obtain each.
+
+**Known follow-up work, not done in this pass:**
+- `frontend/e2e/*.spec.ts` still exercise the old self-signup and direct-apply flows and will fail or need
+  rewriting against the new one (pay → register → verify-email → dashboard). Not attempted here — a Paystack test
+  transaction and a test Google Sheet would be needed to automate it end to end.
+- Public-site copy mentioning "entrance assessment" was updated on the home page and training-detail page; a few
+  secondary pages (`trainings`, `contact`) may still reference it and are worth a pass.
+- No refund logic exists for a rejected/waitlisted applicant who already paid — not asked for, flagging it as a
+  real gap since money changed hands before a decision was made.
 
 ## 10. Assets and content to port
 

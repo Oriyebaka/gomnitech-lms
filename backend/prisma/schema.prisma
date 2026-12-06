@@ -86,9 +86,10 @@ model Training {
   updatedAt   DateTime  @updatedAt
   archivedAt  DateTime?
 
-  applications Application[]
-  assessments  Assessment[]
-  enrollments  Enrollment[]
+  applications        Application[]
+  assessments         Assessment[]
+  enrollments         Enrollment[]
+  registrationInvites RegistrationInvite[]
 
   @@index([level])
 }
@@ -102,6 +103,20 @@ model Application {
   status        ApplicationStatus @default(PENDING)
   reviewedById  String?           @db.ObjectId
   reviewNote    String?
+  // Registration-fee flow (post-v1 — see CLAUDE.md section 9): the registration
+  // form's own content (motivation essay, PC/internet access, etc.) lives in
+  // Google Sheets, not here. This is only a cross-reference back to that row
+  // and to the Paystack transaction, so `motivation` is left null for
+  // applications created this way.
+  //
+  // Not @unique at the database level — existing Application rows predate
+  // this field and are missing it entirely, and MongoDB's unique index
+  // treats every "missing" value as an identical null, so a unique index
+  // collides across them (see CLAUDE.md section 5's "field left undefined is
+  // absent, not null" gotcha). The registrations module already checks for a
+  // duplicate paymentReference in application code before creating a row, so
+  // the database constraint would be redundant, not load-bearing.
+  paymentReference String?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   archivedAt    DateTime?
@@ -114,6 +129,33 @@ model Application {
   @@index([userId])
   @@index([trainingId])
   @@index([status])
+  @@index([paymentReference])
+}
+
+// Post-v1 addition (see CLAUDE.md section 9): the secure, single-use plumbing
+// behind "pay -> fill a registration form stored in Google Sheets -> verify
+// email via an emailed link -> create account". It holds only what's needed to
+// validate that link and create the User + Application once redeemed — the
+// form's actual answers live in the Sheet, not here. Same hashed-token pattern
+// as User.passwordResetTokenHash.
+model RegistrationInvite {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  name             String
+  email            String
+  phone            String?
+  trainingId       String    @db.ObjectId
+  levelSelected    Level
+  paymentReference String    @unique
+  tokenHash        String    @unique
+  expiresAt        DateTime
+  consumedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  archivedAt       DateTime?
+
+  training Training @relation(fields: [trainingId], references: [id])
+
+  @@index([email])
 }
 
 model Assessment {

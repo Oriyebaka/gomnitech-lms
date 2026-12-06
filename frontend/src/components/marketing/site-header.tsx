@@ -88,19 +88,19 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
+          {/* Logged-in users keep a Dashboard button — that's not a discovery
+              risk, they're already authenticated. Logged-out visitors see only
+              "Apply": login/signup are intentionally not advertised in the nav
+              (CLAUDE.md section 9) — self-signup no longer exists, and
+              returning students use the link at the bottom of the footer. */}
           {user ? (
             <Button asChild className="rounded-full px-5">
               <Link href={dashboardHref}>Dashboard</Link>
             </Button>
           ) : (
-            <>
-              <Button asChild variant="ghost" className="rounded-full">
-                <Link href="/login">Log in</Link>
-              </Button>
-              <Button asChild className="rounded-full px-5 shadow-md shadow-primary/25">
-                <Link href="/signup">Get Started</Link>
-              </Button>
-            </>
+            <Button asChild className="rounded-full px-5 shadow-md shadow-primary/25">
+              <Link href="/apply">Apply</Link>
+            </Button>
           )}
         </div>
 
@@ -153,14 +153,9 @@ export function SiteHeader() {
                   <Link href={dashboardHref}>Dashboard</Link>
                 </Button>
               ) : (
-                <>
-                  <Button asChild size="lg" className="rounded-full" onClick={() => setOpen(false)}>
-                    <Link href="/signup">Get Started</Link>
-                  </Button>
-                  <Button asChild size="lg" variant="outline" className="rounded-full" onClick={() => setOpen(false)}>
-                    <Link href="/login">Log in</Link>
-                  </Button>
-                </>
+                <Button asChild size="lg" className="rounded-full" onClick={() => setOpen(false)}>
+                  <Link href="/apply">Apply</Link>
+                </Button>
               )}
             </div>
           </motion.div>

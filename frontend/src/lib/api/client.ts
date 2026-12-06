@@ -1,5 +1,10 @@
 import { useAuthStore } from "@/lib/store/auth-store";
 
+// Frontend (Vercel) and backend (Render) are separate deployments on separate
+// origins, so NEXT_PUBLIC_API_URL must point at the real backend host — there
+// is no same-origin default to fall back to. The localhost value only works
+// for local dev with both servers running; set the real Render URL in the
+// Vercel project's environment variables before building for production.
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 export class ApiError extends Error {

@@ -55,10 +55,6 @@ export interface ApplicationPage {
   pageSize: number;
 }
 
-export function createApplication(input: { trainingId: string; levelSelected: Level; motivation: string }) {
-  return api.post<{ application: Application }>("/api/applications", input);
-}
-
 export function listMyApplications() {
   return api.get<{ applications: Application[] }>("/api/applications/mine");
 }
