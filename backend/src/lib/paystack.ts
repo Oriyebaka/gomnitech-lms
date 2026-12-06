@@ -72,7 +72,7 @@ interface VerifyResponse {
 
 export async function verifyTransaction(reference: string): Promise<PaystackTransaction> {
   const res = await fetch(`${PAYSTACK_BASE}/transaction/verify/${encodeURIComponent(reference)}`, {
-    headers: { Authorization: `Bearer ${requireSecretKey()}` },
+    headers: { Authorization: `Bearer ${requireSecretKey()}` }, 
   });
 
   const json = (await res.json()) as VerifyResponse;
