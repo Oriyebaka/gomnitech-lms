@@ -1,32 +1,15 @@
 import { api } from "./client";
-import type { Level } from "./trainings";
 
-export interface InitializePaymentInput {
-  name: string;
-  email: string;
-  phone: string;
-  trainingId: string;
-  levelSelected: Level;
+/**
+ * Starts the Paystack transaction for a registration that has already been
+ * submitted and email-verified. The emailed token is the only input — the
+ * applicant's details come off the stored registration server-side.
+ */
+export function initializePayment(token: string) {
+  return api.post<{ authorizationUrl: string; reference: string }>("/api/payments/initialize", { token });
 }
 
-export function initializePayment(input: InitializePaymentInput) {
-  return api.post<{ authorizationUrl: string; reference: string }>("/api/payments/initialize", input);
-}
-
-export interface PaymentStatus {
-  status: string;
-  paid: boolean;
-  alreadyRegistered: boolean;
-  amount: number;
-  currency: string;
-  email: string | null;
-  name: string | null;
-  phone: string | null;
-  trainingId: string | null;
-  trainingTitle: string | null;
-  levelSelected: Level | null;
-}
-
-export function verifyPayment(reference: string) {
-  return api.get<PaymentStatus>(`/api/payments/verify/${encodeURIComponent(reference)}`);
+/** Public, so the apply page shows the configured fee rather than a hard-coded one. */
+export function getRegistrationFee() {
+  return api.get<{ feeNgn: number }>("/api/payments/fee");
 }

@@ -1,15 +1,18 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CreditCard, GraduationCap, Layers, Mail } from "lucide-react";
+import { ClipboardList, CreditCard, Layers, Mail } from "lucide-react";
 import { listTrainings } from "@/lib/api/trainings";
-import { initializePayment } from "@/lib/api/payments";
+import { getRegistrationFee } from "@/lib/api/payments";
+import { submitRegistration } from "@/lib/api/registrations";
 import { ApiError } from "@/lib/api/client";
-import { startApplicationSchema, type StartApplicationFormValues } from "@/lib/validation/payments";
+import { formatNaira } from "@/lib/currency";
+import { registrationFormSchema, type RegistrationFormValues } from "@/lib/validation/registrations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,26 +22,36 @@ import { Reveal } from "@/components/motion/reveal";
 const FIELD_CLASS =
   "h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
-const REGISTRATION_FEE_LABEL = "₦25,000";
+// Fallback only — the real figure comes from GET /api/payments/fee so this page
+// can never advertise a stale amount.
+const FALLBACK_FEE_NGN = 25000;
 
-const STEPS = [
-  { icon: CreditCard, title: "Pay the registration fee", body: `A one-time ${REGISTRATION_FEE_LABEL} administrative & certificate fee.` },
-  { icon: Mail, title: "Fill the registration form", body: "Tell us a bit about yourself and why you want in." },
-  { icon: GraduationCap, title: "Verify your email", body: "We'll email you a link to verify your address and create your account." },
-  { icon: Layers, title: "Get placed", body: "Our team reviews registrations and places you in a beginner, intermediate or advanced class." },
-];
+function useFeeLabel() {
+  const { data } = useQuery({ queryKey: ["registration-fee"], queryFn: getRegistrationFee });
+  return formatNaira(data?.feeNgn ?? FALLBACK_FEE_NGN);
+}
 
-function ApplyForm() {
+function RegistrationForm({ feeLabel }: { feeLabel: string }) {
   const searchParams = useSearchParams();
   const preselectedSlug = searchParams.get("training");
+  const [sentTo, setSentTo] = useState<{ email: string; alreadyPaid: boolean } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const { data } = useQuery({ queryKey: ["trainings"], queryFn: () => listTrainings() });
   const trainings = data?.trainings ?? [];
 
-  const form = useForm<StartApplicationFormValues>({
-    resolver: zodResolver(startApplicationSchema),
-    defaultValues: { name: "", email: "", phone: "", trainingId: "", levelSelected: "BEGINNER" },
+  const form = useForm<RegistrationFormValues>({
+    resolver: zodResolver(registrationFormSchema),
+    defaultValues: {
+      name: "",
+      email: "",
+      phone: "",
+      trainingId: "",
+      levelSelected: "BEGINNER",
+      hasInternetAccess: "yes",
+      hasPC: "yes",
+      motivation: "",
+    },
   });
 
   const preselectedId = trainings.find((t) => t.slug === preselectedSlug)?.id;
@@ -47,27 +60,59 @@ function ApplyForm() {
   }, [preselectedId, form]);
 
   const mutation = useMutation({
-    mutationFn: initializePayment,
-    onSuccess: (data) => {
-      // Hosted Paystack checkout — no card details ever touch our frontend.
-      window.location.href = data.authorizationUrl;
-    },
+    mutationFn: (values: RegistrationFormValues) =>
+      submitRegistration({
+        name: values.name,
+        email: values.email,
+        phone: values.phone,
+        trainingId: values.trainingId,
+        levelSelected: values.levelSelected,
+        hasInternetAccess: values.hasInternetAccess === "yes",
+        hasPC: values.hasPC === "yes",
+        motivation: values.motivation,
+      }),
+    onSuccess: (result) => setSentTo(result),
     onError: (err) => {
       setFormError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     },
   });
 
-  function onSubmit(values: StartApplicationFormValues) {
+  function onSubmit(values: RegistrationFormValues) {
     setFormError(null);
     mutation.mutate(values);
+  }
+
+  if (sentTo) {
+    return (
+      <Card className="w-full rounded-3xl shadow-[0_20px_60px_-25px_rgb(11_17_36/0.35)]">
+        <CardHeader>
+          <Mail className="h-10 w-10 text-primary" />
+          <CardTitle className="mt-3">Check your inbox</CardTitle>
+          <CardDescription>
+            Your registration is in. We&apos;ve emailed <strong>{sentTo.email}</strong>.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="rounded-xl bg-surface px-4 py-3 text-sm text-foreground">
+            {sentTo.alreadyPaid
+              ? "Your fee is already paid — the link in that email takes you straight to choosing a password."
+              : `Open the link in that email to confirm your address and pay the one-time ${feeLabel} fee. Your place is confirmed once the payment goes through.`}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Nothing after a few minutes? Check your spam folder, or submit the form again to get a fresh link.
+          </p>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
     <Card className="w-full rounded-3xl shadow-[0_20px_60px_-25px_rgb(11_17_36/0.35)]">
       <CardHeader>
-        <CardTitle className="text-xl">Start your application</CardTitle>
+        <CardTitle className="text-xl">Registration form</CardTitle>
         <CardDescription>
-          Pay the {REGISTRATION_FEE_LABEL} administrative &amp; certificate fee to continue to the registration form.
+          Free to fill in. We&apos;ll email you a link to confirm your address and pay the {feeLabel} administrative
+          &amp; certificate fee.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -151,19 +196,64 @@ function ApplyForm() {
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="hasInternetAccess"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Do you have access to the internet?</FormLabel>
+                  <FormControl>
+                    <select {...field} className={FIELD_CLASS}>
+                      <option value="yes">Yes</option>
+                      <option value="no">No</option>
+                    </select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="hasPC"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Do you have access to a PC?</FormLabel>
+                  <FormControl>
+                    <select {...field} className={FIELD_CLASS}>
+                      <option value="yes">Yes</option>
+                      <option value="no">No</option>
+                    </select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="motivation"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Why do you want to join?</FormLabel>
+                  <FormControl>
+                    <textarea {...field} rows={5} className={`py-2 ${FIELD_CLASS}`} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             {formError && (
               <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
                 {formError}
               </p>
             )}
             <Button type="submit" size="lg" className="h-11 w-full rounded-full" disabled={mutation.isPending}>
-              {mutation.isPending ? "Redirecting to payment…" : `Pay ${REGISTRATION_FEE_LABEL} to continue`}
+              {mutation.isPending ? "Submitting…" : "Submit registration"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
               Already registered?{" "}
-              <a href="/login" className="font-medium text-primary underline underline-offset-4">
+              <Link href="/login" className="font-medium text-primary underline underline-offset-4">
                 Log in
-              </a>
+              </Link>
             </p>
           </form>
         </Form>
@@ -173,6 +263,15 @@ function ApplyForm() {
 }
 
 export default function ApplyPage() {
+  const feeLabel = useFeeLabel();
+
+  const steps = [
+    { icon: ClipboardList, title: "Fill the registration form", body: "Free, and open to everyone — no payment to get started." },
+    { icon: Mail, title: "Confirm your email", body: "We'll email you a link to verify your address." },
+    { icon: CreditCard, title: `Pay the ${feeLabel} fee`, body: "A one-time administrative & certificate fee, paid from that same link." },
+    { icon: Layers, title: "Get placed", body: "Our team reviews paid registrations and places you in a beginner, intermediate or advanced class." },
+  ];
+
   return (
     <main className="relative flex-1 overflow-hidden bg-surface">
       <div aria-hidden className="absolute -right-40 -top-40 h-[480px] w-[480px] rounded-full bg-primary/15 blur-[100px]" />
@@ -183,11 +282,11 @@ export default function ApplyPage() {
             Start your path into <span className="text-primary">cybersecurity</span>
           </h1>
           <p className="mt-5 max-w-lg text-muted-foreground sm:text-lg">
-            A one-time {REGISTRATION_FEE_LABEL} administrative &amp; certificate fee gets your registration moving —
-            training itself stays free, as part of our commitment to training 1,000 people.
+            Registering is free. The training itself is free too, as part of our commitment to training 1,000 people
+            — only the one-time {feeLabel} administrative &amp; certificate fee applies, after you register.
           </p>
           <ol className="mt-10 space-y-5">
-            {STEPS.map((step, i) => (
+            {steps.map((step, i) => (
               <li key={step.title} className="flex gap-4">
                 <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-lg shadow-primary/25">
                   <step.icon className="h-5 w-5" />
@@ -204,7 +303,7 @@ export default function ApplyPage() {
         </Reveal>
 
         <Suspense fallback={null}>
-          <ApplyForm />
+          <RegistrationForm feeLabel={feeLabel} />
         </Suspense>
       </div>
     </main>

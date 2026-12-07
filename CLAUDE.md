@@ -308,59 +308,80 @@ Added after phase 9 shipped, at the user's explicit request — this **reopens t
 scope for v1** (payments, and storing applicant data outside the database). Noted here rather than silently
 changed, per section 12's rule to say so and update this file when a decision changes.
 
+**Form first, payment second.** The order was inverted at the user's request after a first pass had built it
+pay-first. The registration form is free and open to everyone — "the first is taking everybody and then the
+payment filters them." Nothing is written to Mongo's `User`/`Application` tables until the fee is actually paid,
+so the database holds students, while the Google Sheet holds every person who ever applied.
+
 **What changed, end to end:**
 - Self-signup is gone. `POST /api/auth/signup` and the public `/signup` page no longer exist. The only way to get
-  a `STUDENT` account is to pay, fill the registration form, and click the emailed verification link.
-- The entrance-assessment gate is dropped for this flow — new applicants go straight from payment + registration
-  to admin review. The existing Assessment/Question admin CRUD and the attempt-taking flow (sections 6–7) are
-  untouched and still reachable; they're just never triggered automatically for these applications. An admin can
-  still attach one manually if ever wanted later.
+  a `STUDENT` account is to fill the registration form, confirm the emailed link, pay, and set a password.
+- The entrance-assessment gate is dropped for this flow — paid applicants go straight to admin review. The
+  existing Assessment/Question admin CRUD and the attempt-taking flow (sections 6–7) are untouched and still
+  reachable; they're just never triggered automatically for these applications. An admin can still attach one
+  manually if ever wanted later.
 - The registration form's actual content (name, phone, PC/internet access, motivation) is written to a Google
-  Sheet, **not MongoDB** — this is a deliberate exception to section 5's usual "everything lives in Postgres...
-  Mongo" assumption. What *is* in Mongo is the minimum needed to make the rest of the app work unchanged:
-  - `Application` gets a new optional `paymentReference` field (cross-reference only; `motivation` is left `null`
+  Sheet, **not MongoDB** — a deliberate exception to the usual "everything lives in Mongo" assumption. What *is*
+  in Mongo is the minimum needed to make the rest of the app work unchanged:
+  - `Application` gets an optional `paymentReference` field (cross-reference only; `motivation` is left `null`
     for applications created this way — the real content is in the Sheet).
-  - A new `RegistrationInvite` model (same hashed-single-use-token shape as `User.passwordResetTokenHash`) holds
-    just enough — name, email, phone, trainingId, levelSelected, the Paystack reference, a token hash, expiry,
-    consumed-at — to validate the emailed link and create the `User` + `Application` once it's redeemed. It is
-    infrastructure, not "the form," so it doesn't conflict with "stored in Sheets, not in our database."
+  - A `Registration` model (renamed from the earlier pay-first `RegistrationInvite`, and reshaped) holds just
+    enough — name, email, phone, trainingId, levelSelected, a token hash, expiry, `emailVerifiedAt`,
+    `paymentReference`, `paidAt`, `consumedAt`, `sheetRowNumber` — to validate the emailed link, take payment,
+    and create the `User` + `Application` once paid. It is infrastructure, not "the form," so it doesn't
+    conflict with "stored in Sheets, not in our database."
 - **The old authenticated `POST /api/applications` endpoint (apply while logged in) was removed outright**, not
   just left unused — leaving it would have let an existing `STUDENT` apply to a *second* training without paying,
-  since it never checked payment. Reapplying now goes through the same payment flow; `submitRegistration`
-  branches on whether the paying email already has an account (if so, it creates the `Application` immediately
-  against the existing user and skips the invite/account-creation step entirely).
+  since it never checked payment. Reapplying goes through the same form + payment flow; the flow branches on
+  whether the registering email already has an account.
 
 **New flow, concretely:**
-1. `/apply` (public, no login) — collects name/email/phone/training/level, calls `POST /api/payments/initialize`,
-   redirects the browser to Paystack's hosted checkout (`authorization_url`). Nothing card-related ever touches
-   our frontend or backend.
-2. Paystack redirects back to `/apply/register?reference=...`. That page calls `GET /api/payments/verify/:reference`
-   to confirm payment before rendering the registration form (motivation, "do you have internet access?", "do you
-   have a PC?"). Submitting calls `POST /api/registrations`, which **re-verifies the payment server-side again**
-   (the earlier GET is only for UX gating, never trusted alone), appends the row to Sheets, and either:
-   - creates a `RegistrationInvite` and emails an account-creation link (new email), or
-   - creates the `Application` immediately against the existing account (email already has a `User`).
-3. `/create-account?token=...` (replaces `/signup`) — sets a password, which both verifies the email (only the
-   real inbox owner has the link) and creates the `User` + `Application` (`PENDING`) in one step, then logs them
-   in and sends them to `/dashboard`. From there, everything already built (admin accept/reject/waitlist,
+1. `/apply` (public, no login, no payment) — the **whole** registration form: name, email, phone, training,
+   level, "do you have internet access?", "do you have a PC?", motivation. `POST /api/registrations` appends the
+   row to Sheets (payment columns blank, status `Pending`), creates a `Registration`, and emails a link.
+2. `/verify-email?token=...` — **one link does both jobs.** Loading the page `POST`s
+   `/api/registrations/verify`, which marks `emailVerifiedAt` (opening the link is the proof of inbox
+   ownership), then renders a Pay button. `POST /api/payments/initialize` takes only the token — the applicant's
+   details come off the stored `Registration`, never re-posted by the browser — and redirects to Paystack's
+   hosted checkout. Nothing card-related ever touches our frontend or backend.
+3. Paystack redirects to `/create-account?reference=...`. `GET /api/registrations/status/:reference` verifies
+   the payment and reports whether a password is needed (UX gating only, never trusted alone).
+   `POST /api/registrations/complete` **re-verifies the payment server-side again**, records `paidAt`, writes
+   `Paid` + reference + amount back to the Sheet row, then either creates the `User` + `Application` (`PENDING`)
+   and logs them in, or — if the paying email already has an account — just creates the `Application` against it
+   and sends them to `/login`. From there everything already built (admin accept/reject/waitlist,
    enrollment-on-accept, student "my applications") works exactly as before.
 
-**Nav/routing changes:** the public header no longer shows Login/Signup to logged-out visitors — only a single
-"Apply" button. A logged-in user still sees a "Dashboard" button (that's not a discovery risk; they're already
-authenticated). Returning students reach `/login` via a small link in the footer instead. `/login` itself was
-**not** moved to an obscure path: the actual security boundary here is already the bearer-JWT + per-request
-re-authentication (section 5), not the URL — a guessed `/login` or `/dashboard` reveals nothing without valid
-credentials, since every bit of data comes from an API call that re-checks auth server-side. Treat "someone does
-not just guess" as addressed by removing the *advertised* entry points, not by security-through-obscurity on the
-routes themselves.
+**Decisions worth not re-litigating:**
+- **One emailed link, not two.** The email presents a single tokenised URL rather than a separate "verify" link
+  and "pay" link. Two links means a user who clicks pay first hits a dead end and has to go back to the inbox;
+  one link cannot be done out of order. `startRegistrationPayment` still refuses a token whose
+  `emailVerifiedAt` is unset, so the ordering is enforced server-side and not merely by page flow.
+- **`Registration.paymentReference` is not `@unique`.** It is null until they click Pay, and MongoDB's unique
+  index treats every missing/null value as identical, so the index would collide across all unpaid rows — the
+  same gotcha section 5 documents, and the same reason `Application.paymentReference` isn't unique either.
+- **The Paystack callback resolves the registration from `metadata.registrationId`, not by matching
+  `paymentReference`.** Someone who clicks Pay twice has two live references and the row stores only the
+  newest; the metadata always points at the right registration either way.
+- **Link TTL is 30 days**, not the old 72 hours. The link is now the only route to the payment step, so a short
+  expiry would strand exactly the person this programme exists for. Re-submitting the form issues a fresh link.
+- **Re-submitting the form is a supported recovery path**, not an error. It reuses the unconsumed `Registration`
+  for that email + training, re-points it at the newest Sheet row, and issues a new token. If they had already
+  paid but never set a password, it emails the `/create-account` link instead of asking them to pay twice —
+  which is also the mitigation for someone closing the tab on the Paystack redirect.
+- **The Sheet append is fatal; the Sheet payment write-back is not.** The append is the only record of the form,
+  so a failure must surface as a 502. `markRowPaid()` is a convenience for staff — Mongo's `paidAt` is the
+  system of record — so it logs and swallows rather than failing the request the applicant is mid-way through.
+- **`REGISTRATION_FEE_NGN` is served to the browser** via public `GET /api/payments/fee`, so the apply page
+  can't advertise a stale amount. `GET /api/payments/verify/:reference` was removed: what the final page needs
+  back is registration state, not just a transaction, so that lives on the registrations module now.
+- Pages using `AuthShell` (a full-screen two-column layout) live at the app root, not inside `(public)` with its
+  header and footer — hence `/verify-email` and `/create-account` rather than `/apply/...`.
 
-**New dependencies:**
-- `googleapis` (backend) — official Google API client, needed for the Sheets integration. Added to
-  `backend/package.json`; **run `npm install` in `backend/` to materialize it** — it couldn't be installed from
-  this session (package installs need explicit permission here).
-- No new frontend dependency for Paystack — it's the hosted-checkout ("Standard") integration, called via plain
-  `fetch` against Paystack's REST API server-side (`lib/paystack.ts`), so only a secret key is needed, never a
-  public key or SDK in the browser.
+**New dependencies:** `googleapis` (backend) — official Google API client for the Sheets integration. No new
+frontend dependency for Paystack: it's the hosted-checkout ("Standard") integration, called via plain `fetch`
+against Paystack's REST API server-side (`lib/paystack.ts`), so only a secret key is needed, never a public key
+or SDK in the browser.
 
 **New env vars** (backend, all optional like `SMTP_*` — missing ones 503 the relevant route instead of crashing
 the app at boot): `PAYSTACK_SECRET_KEY`, `REGISTRATION_FEE_NGN` (default `25000`), `GOOGLE_SHEETS_SPREADSHEET_ID`,
@@ -369,12 +390,17 @@ for how to obtain each.
 
 **Known follow-up work, not done in this pass:**
 - `frontend/e2e/*.spec.ts` still exercise the old self-signup and direct-apply flows and will fail or need
-  rewriting against the new one (pay → register → verify-email → dashboard). Not attempted here — a Paystack test
-  transaction and a test Google Sheet would be needed to automate it end to end.
-- Public-site copy mentioning "entrance assessment" was updated on the home page and training-detail page; a few
-  secondary pages (`trainings`, `contact`) may still reference it and are worth a pass.
+  rewriting against the current one (form → verify → pay → set password → dashboard). Not attempted — a Paystack
+  test transaction and a test Google Sheet would be needed to automate it end to end.
+- **No Paystack webhook.** If someone pays and then never returns to `/create-account`, no account is created
+  until they come back (via the re-submit recovery above, or the `/verify-email` link, which now detects a paid
+  registration and routes to the password step). A webhook on `charge.success` would close this properly and is
+  the single highest-value follow-up if real money starts moving.
 - No refund logic exists for a rejected/waitlisted applicant who already paid — not asked for, flagging it as a
-  real gap since money changed hands before a decision was made.
+  real gap since money changes hands before a decision is made.
+- Public-site copy was updated for the new order on the home page, training-detail page and `/apply`. A few
+  secondary pages still say "entrance assessment" (`app/layout.tsx`'s meta description, `(public)/trainings`,
+  `(public)/contact`) and are worth a pass.
 
 ## 10. Assets and content to port
 

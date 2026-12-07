@@ -48,8 +48,8 @@ const SERVICES = [
 ];
 
 const STEPS = [
-  { icon: UserPlus, title: "Apply", body: "Pay the registration fee and tell us which training fits your goals." },
-  { icon: ClipboardCheck, title: "Register", body: "Fill out your registration form and verify your email." },
+  { icon: UserPlus, title: "Register", body: "Fill out the free registration form and tell us which training fits your goals." },
+  { icon: ClipboardCheck, title: "Verify and pay", body: "Confirm your email and pay the one-time administrative & certificate fee." },
   { icon: Layers, title: "Get placed", body: "Our team reviews registrations and places you in a beginner, intermediate or advanced class." },
   { icon: GraduationCap, title: "Get certified", body: "Complete the program and certify for a token fee." },
 ];
