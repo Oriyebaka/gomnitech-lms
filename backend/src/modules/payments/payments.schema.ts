@@ -1,13 +1,10 @@
 import { z } from "zod";
 
-const OBJECT_ID = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
-
+// The payment step is reached only through the emailed verify-and-pay link, so
+// the token is the whole input — name/email/training all come off the stored
+// Registration rather than being re-posted by the browser (CLAUDE.md section 9a).
 export const initializePaymentSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  email: z.string().trim().toLowerCase().email(),
-  phone: z.string().trim().min(7).max(20),
-  trainingId: OBJECT_ID,
-  levelSelected: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]),
+  token: z.string().min(1),
 });
 
 export type InitializePaymentInput = z.infer<typeof initializePaymentSchema>;

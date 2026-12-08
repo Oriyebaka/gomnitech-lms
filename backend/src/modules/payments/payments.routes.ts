@@ -7,9 +7,8 @@ import * as controller from "./payments.controller";
 
 export const paymentsRouter = Router();
 
-// Public — there is no account yet at this point in the flow. Rate-limited
-// like signup/login (CLAUDE.md section 5) since it's an unauthenticated,
-// pre-account write.
+// Public — there is no account yet at this point in the flow, only the emailed
+// registration token. Rate-limited like the other unauthenticated writes.
 paymentsRouter.post(
   "/initialize",
   authRateLimit,
@@ -17,7 +16,7 @@ paymentsRouter.post(
   asyncHandler(controller.initializeHandler)
 );
 
-// Polled by the registration-form page after the Paystack redirect, and
-// re-checked server-side again on actual submission — this GET is only for
-// the frontend to gate/prefill the form, never trusted on its own.
-paymentsRouter.get("/verify/:reference", asyncHandler(controller.verifyHandler));
+// Verifying a payment now lives on the registrations module
+// (GET /api/registrations/status/:reference), since what the page needs back is
+// registration state, not just a transaction.
+paymentsRouter.get("/fee", controller.feeHandler);

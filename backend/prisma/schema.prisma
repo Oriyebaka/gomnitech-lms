@@ -89,7 +89,7 @@ model Training {
   applications        Application[]
   assessments         Assessment[]
   enrollments         Enrollment[]
-  registrationInvites RegistrationInvite[]
+  registrations       Registration[]
 
   @@index([level])
 }
@@ -132,30 +132,55 @@ model Application {
   @@index([paymentReference])
 }
 
-// Post-v1 addition (see CLAUDE.md section 9): the secure, single-use plumbing
-// behind "pay -> fill a registration form stored in Google Sheets -> verify
-// email via an emailed link -> create account". It holds only what's needed to
-// validate that link and create the User + Application once redeemed — the
-// form's actual answers live in the Sheet, not here. Same hashed-token pattern
-// as User.passwordResetTokenHash.
-model RegistrationInvite {
-  id               String    @id @default(auto()) @map("_id") @db.ObjectId
-  name             String
-  email            String
-  phone            String?
-  trainingId       String    @db.ObjectId
-  levelSelected    Level
-  paymentReference String    @unique
-  tokenHash        String    @unique
-  expiresAt        DateTime
-  consumedAt       DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  archivedAt       DateTime?
+// Post-v1 addition, reshaped (see CLAUDE.md section 9a): one row per
+// registration-form submission. The form is now FREE and open to everyone —
+// payment comes after it and is what filters applicants down to real students.
+// This row is created at form-submit time and holds only what's needed to
+// validate the emailed link and later create the User + Application; the form's
+// actual answers (motivation, PC/internet access) live in the Google Sheet, not
+// here. Same hashed-token pattern as User.passwordResetTokenHash.
+model Registration {
+  id            String @id @default(auto()) @map("_id") @db.ObjectId
+  name          String
+  email         String
+  phone         String?
+  trainingId    String @db.ObjectId
+  levelSelected Level
+
+  // The emailed "verify your email & pay" link. One link does both jobs:
+  // opening it proves the inbox owner has it, and it is the only route to the
+  // payment step.
+  tokenHash String   @unique
+  expiresAt DateTime
+
+  emailVerifiedAt DateTime?
+
+  // Latest Paystack reference initialized for this registration, and when the
+  // payment actually landed. Not @unique at the database level: it is null
+  // until they click Pay, and MongoDB's unique index treats every missing or
+  // null value as identical, so the index would collide across all unpaid
+  // rows (see CLAUDE.md section 5's "field left undefined is absent, not
+  // null" gotcha). The paid reference is also carried in Paystack metadata as
+  // registrationId, which is what the callback actually looks up by.
+  paymentReference String?
+  paidAt           DateTime?
+
+  // Set once the User + Application have been created, so the link cannot be
+  // replayed into a second account.
+  consumedAt DateTime?
+
+  // 1-based row this submission appended to the "Registrations" sheet, so the
+  // payment-status columns can be written back to the right row later.
+  sheetRowNumber Int?
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  archivedAt DateTime?
 
   training Training @relation(fields: [trainingId], references: [id])
 
   @@index([email])
+  @@index([paymentReference])
 }
 
 model Assessment {

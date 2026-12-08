@@ -6,7 +6,6 @@ export async function initializeHandler(req: Request, res: Response) {
   res.status(201).json(result);
 }
 
-export async function verifyHandler(req: Request, res: Response) {
-  const result = await service.checkPayment(req.params.reference);
-  res.json(result);
+export function feeHandler(_req: Request, res: Response) {
+  res.json(service.registrationFee());
 }

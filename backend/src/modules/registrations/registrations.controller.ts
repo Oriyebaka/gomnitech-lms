@@ -6,7 +6,17 @@ export async function submitHandler(req: Request, res: Response) {
   res.status(201).json(result);
 }
 
-export async function redeemHandler(req: Request, res: Response) {
-  const result = await service.redeemInvite(req.body);
+export async function verifyHandler(req: Request, res: Response) {
+  const result = await service.verifyRegistration(req.body);
   res.json(result);
+}
+
+export async function statusHandler(req: Request, res: Response) {
+  const result = await service.registrationStatus(req.params.reference);
+  res.json(result);
+}
+
+export async function completeHandler(req: Request, res: Response) {
+  const result = await service.completeRegistration(req.body);
+  res.status(201).json(result);
 }
