@@ -13,7 +13,7 @@ export interface SubmitRegistrationInput {
   motivation: string;
 }
 
-/** Step 1 — the free form. Returns the email we sent the verify-and-pay link to. */
+/** The free, public form. Sends no email — an admin selects applicants by hand. */
 export function submitRegistration(input: SubmitRegistrationInput) {
   return api.post<{ email: string; alreadyPaid: boolean }>("/api/registrations", input);
 }
@@ -23,13 +23,12 @@ export interface VerifiedRegistration {
   email: string;
   trainingTitle: string;
   levelSelected: Level;
-  feeNgn: number;
   paid: boolean;
   paymentReference: string | null;
   completed: boolean;
 }
 
-/** Step 2 — opening the emailed link verifies the address and unlocks payment. */
+/** Opening the selection email's link verifies the address and unlocks payment. */
 export function verifyRegistration(token: string) {
   return api.post<VerifiedRegistration>("/api/registrations/verify", { token });
 }
@@ -62,4 +61,44 @@ export interface CompleteRegistrationResult {
 /** Step 4 — creates the account (if needed) and the PENDING application. */
 export function completeRegistration(input: { reference: string; password?: string }) {
   return api.post<CompleteRegistrationResult>("/api/registrations/complete", input);
+}
+
+// --- Admin: the manual selection step -------------------------------------
+
+export interface AdminRegistration {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  training: { id: string; title: string };
+  levelSelected: Level;
+  selectedAt: string | null;
+  emailVerifiedAt: string | null;
+  paidAt: string | null;
+  consumedAt: string | null;
+  createdAt: string;
+}
+
+export interface ListRegistrationsParams {
+  q?: string;
+  trainingId?: string;
+  status?: "SUBMITTED" | "SELECTED" | "PAID";
+  page?: number;
+  pageSize?: number;
+}
+
+export function listRegistrations(params: ListRegistrationsParams = {}) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") search.set(key, String(value));
+  }
+  const qs = search.toString();
+  return api.get<{ items: AdminRegistration[]; total: number; page: number; pageSize: number }>(
+    `/api/registrations${qs ? `?${qs}` : ""}`
+  );
+}
+
+/** Issues the payment link and emails the congratulations message. */
+export function selectRegistration(id: string) {
+  return api.post<{ id: string; email: string; selectedAt: string }>(`/api/registrations/${id}/select`);
 }

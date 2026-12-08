@@ -49,9 +49,9 @@ const SERVICES = [
 
 const STEPS = [
   { icon: UserPlus, title: "Register", body: "Fill out the free registration form and tell us which training fits your goals." },
-  { icon: ClipboardCheck, title: "Verify and pay", body: "Confirm your email and pay the one-time administrative & certificate fee." },
+  { icon: ClipboardCheck, title: "We review", body: "Our team reviews every registration and selects applicants for each cohort." },
   { icon: Layers, title: "Get placed", body: "Our team reviews registrations and places you in a beginner, intermediate or advanced class." },
-  { icon: GraduationCap, title: "Get certified", body: "Complete the program and certify for a token fee." },
+  { icon: GraduationCap, title: "Get certified", body: "Complete the program and earn your certificate." },
 ];
 
 const WHY_CHOOSE_US = [

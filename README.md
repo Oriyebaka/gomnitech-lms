@@ -33,10 +33,10 @@ once to materialize it before `npm run dev`/`npm run build` will succeed.
 
 ## Payment & registration setup
 
-New applicants fill a **free** registration form first; the emailed link then takes them through email
-confirmation and the Paystack registration fee, and only paying applicants become accounts in MongoDB — the form
-takes everybody, the payment filters them. See [CLAUDE.md](./CLAUDE.md) section 9a for the full flow. Two things
-to set up:
+New applicants fill a **free** registration form, which sends no email and quotes no fee. Staff then select
+applicants by hand at **`/admin/registrations`**; selecting someone emails them a congratulations message with
+their payment link. Only after they pay does an account appear in MongoDB. See [CLAUDE.md](./CLAUDE.md) section
+9a for the full flow. Two things to set up:
 
 **Paystack** — create an account at [paystack.com](https://paystack.com), then from the dashboard: Settings → API
 Keys & Webhooks → copy the **Secret Key** (test key while developing, live key in production) into
@@ -56,8 +56,8 @@ frontend SDK is involved; the backend calls Paystack's REST API directly with th
 6. Create a new Google Sheet. Add a tab literally named **Registrations** with a header row matching
    `backend/src/lib/sheets.ts`'s `REGISTRATION_SHEET_HEADER` (Submitted at, Name, Email, Phone, Training, Level,
    Has internet access, Has a PC, Motivation, Payment status, Payment reference, Amount paid — 12 columns, A to
-   L). The last three are written blank with status `Pending` when the form is submitted and filled in later if
-   the applicant pays, so an unpaid row is a real and expected state: that column is how staff see who paid.
+   L). The last three are written blank with status `Pending` when the form is submitted and filled in only if
+   the applicant is later selected and pays, so an unpaid row is the normal state, not an error.
 7. **Share** the sheet with the service account's email (from step 5) as an **Editor** — this is the step people
    usually miss; a service account has no access to a sheet until it's explicitly shared with it, same as sharing
    with a person.
@@ -69,6 +69,14 @@ fallback): missing env vars don't crash the app at boot, but `/api/payments/*` a
 clear 503 until they're set. One exception worth knowing: a failed **Sheets append** fails the registration
 request outright (502), because the sheet is the only place the form's answers are stored. The later
 payment-status write-back only logs on failure, since MongoDB is the system of record for payment.
+
+`REGISTRATION_FEE_NGN` sets what Paystack charges. It is backend-only: no page on the site displays an amount,
+and the figure is shown to the applicant by Paystack's own checkout after they have been selected.
+
+**After deploying this change, run the one-off backfill once:** `npx ts-node scripts/backfill-registration-fields.ts`
+from `backend/`. Registration rows created earlier are *missing* the new `selectedAt` field rather than holding
+null, and on MongoDB a `selectedAt: null` filter does not match a missing field — so without it the admin page's
+default "Awaiting selection" tab hides every pre-existing applicant.
 
 ## Frontend setup
 

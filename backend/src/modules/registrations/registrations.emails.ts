@@ -10,55 +10,44 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-function formatFee(feeNgn: number) {
-  return `NGN ${feeNgn.toLocaleString("en-NG")}`;
-}
-
 /**
- * Sent immediately after the free registration form is submitted. One link
- * does both jobs described in CLAUDE.md section 9a: opening it verifies the
- * email (only the real inbox owner has it) and it is the only route to the
- * payment step, which is what actually filters applicants.
+ * Sent only once an admin has manually selected this applicant — never at
+ * form-submit time (CLAUDE.md section 9a). Nothing about a fee reaches an
+ * applicant before a human has chosen them; the amount is shown by Paystack's
+ * own checkout at the link.
  */
-export async function sendVerifyAndPayEmail(
-  to: Recipient,
-  rawToken: string,
-  trainingTitle: string,
-  feeNgn: number,
-  expiresInDays: number
-) {
+export async function sendSelectionEmail(to: Recipient, rawToken: string, trainingTitle: string, expiresInDays: number) {
   const url = `${env.FRONTEND_URL}/verify-email?token=${rawToken}`;
-  const fee = formatFee(feeNgn);
   await sendMail({
     to: to.email,
-    subject: "Verify your email and complete your Gomnitech registration",
+    subject: `Congratulations — you've been selected for ${trainingTitle}`,
     text: `Hi ${to.name},
 
-Thanks for registering for "${trainingTitle}". We have your details.
+Congratulations. You have been selected for "${trainingTitle}" as part of our commitment to training 1,000 people in cybersecurity.
 
-One step left: confirm this email address and pay the one-time ${fee} administrative & certificate fee. Both happen at the link below.
+To confirm your place, complete your registration at the link below. It confirms your email address, takes your one-time administrative and certificate payment, and lets you set a password for your student account.
 
 ${url}
 
-Once your payment is confirmed you'll set a password, and your application goes to our team for class placement.
+The amount is shown on the secure payment page. The training itself is free.
 
-This link is valid for ${expiresInDays} days. If you did not register, you can safely ignore this email.
+This link is personal to you and valid for ${expiresInDays} days.
 
 Gomnitech Solutions`,
     html: `<p>Hi ${escapeHtml(to.name)},</p>
-<p>Thanks for registering for <strong>${escapeHtml(trainingTitle)}</strong>. We have your details.</p>
-<p>One step left: confirm this email address and pay the one-time <strong>${fee}</strong> administrative &amp; certificate fee. Both happen at the link below.</p>
-<p><a href="${url}">Verify my email and pay ${fee}</a></p>
-<p>Once your payment is confirmed you'll set a password, and your application goes to our team for class placement.</p>
-<p>This link is valid for ${expiresInDays} days. If you did not register, you can safely ignore this email.</p>
+<p><strong>Congratulations.</strong> You have been selected for <strong>${escapeHtml(trainingTitle)}</strong>, as part of our commitment to training 1,000 people in cybersecurity.</p>
+<p>To confirm your place, complete your registration at the link below. It confirms your email address, takes your one-time administrative and certificate payment, and lets you set a password for your student account.</p>
+<p><a href="${url}">Confirm my place</a></p>
+<p>The amount is shown on the secure payment page. The training itself is free.</p>
+<p>This link is personal to you and valid for ${expiresInDays} days.</p>
 <p>Gomnitech Solutions</p>`,
   });
 }
 
 /**
- * Sent when someone re-submits the form after already paying but before
- * finishing account setup (they closed the tab on the Paystack redirect).
- * Points them back at the password step instead of asking them to pay twice.
+ * Sent when a selected applicant pays but never finishes setting up an
+ * account (closed the tab on the Paystack redirect). Points them back at the
+ * password step instead of a payment page they would pay at twice.
  */
 export async function sendFinishAccountSetupEmail(to: Recipient, reference: string, trainingTitle: string) {
   const url = `${env.FRONTEND_URL}/create-account?reference=${encodeURIComponent(reference)}`;

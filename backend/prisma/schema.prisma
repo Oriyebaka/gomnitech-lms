@@ -147,11 +147,18 @@ model Registration {
   trainingId    String @db.ObjectId
   levelSelected Level
 
-  // The emailed "verify your email & pay" link. One link does both jobs:
-  // opening it proves the inbox owner has it, and it is the only route to the
-  // payment step.
-  tokenHash String   @unique
-  expiresAt DateTime
+  // The payment link, issued only when an admin selects this applicant — not
+  // at form-submit time. Null until then, so it cannot be @unique (MongoDB
+  // treats every null as identical and the index would collide across every
+  // unselected row — the same gotcha as paymentReference below).
+  tokenHash String?
+  expiresAt DateTime?
+
+  // Set when an admin picks this applicant and the congratulations + payment
+  // email goes out. This is the manual selection step: the form takes
+  // everybody, a human chooses, and only then is payment asked for.
+  selectedAt   DateTime?
+  selectedById String?   @db.ObjectId
 
   emailVerifiedAt DateTime?
 
@@ -181,6 +188,8 @@ model Registration {
 
   @@index([email])
   @@index([paymentReference])
+  @@index([tokenHash])
+  @@index([selectedAt])
 }
 
 model Assessment {

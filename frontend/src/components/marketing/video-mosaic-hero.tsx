@@ -50,7 +50,7 @@ interface Feature {
 }
 
 const FEATURES: Feature[] = [
-  { n: "01", title: "Free Training", body: "Courses at no cost — only a token fee for certification.", col: 2, row: 0 },
+  { n: "01", title: "Free Training", body: "Courses at no cost, as part of our goal to train 1,000 people.", col: 2, row: 0 },
   { n: "02", title: "Entrance Assessment", body: "A timed test places you at the right level.", col: 6, row: 1 },
   { n: "03", title: "Job-Ready Skills", body: "Hands-on learning with a clear pathway into tech.", col: 4, row: 2, accent: true },
 ];

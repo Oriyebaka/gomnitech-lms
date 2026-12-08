@@ -9,7 +9,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2 } from "lucide-react";
 import { completeRegistration, registrationStatus } from "@/lib/api/registrations";
 import { ApiError } from "@/lib/api/client";
-import { formatKobo } from "@/lib/currency";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { createAccountSchema, type CreateAccountFormValues } from "@/lib/validation/registrations";
 import { Button } from "@/components/ui/button";
@@ -160,8 +159,8 @@ function CreateAccountPanel({ reference }: { reference: string }) {
         <CheckCircle2 className="h-10 w-10 text-secondary" />
         <CardTitle className="mt-3">Payment confirmed</CardTitle>
         <CardDescription>
-          {formatKobo(status.amount, status.currency)} received for <strong>{status.trainingTitle}</strong>. Choose a
-          password to finish setting up your account.
+          Payment received for <strong>{status.trainingTitle}</strong>. Choose a password to finish setting up your
+          account.
         </CardDescription>
       </CardHeader>
       <CardContent>

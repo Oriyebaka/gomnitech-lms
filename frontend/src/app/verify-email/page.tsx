@@ -4,11 +4,10 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, CreditCard } from "lucide-react";
+import { CheckCircle2, CreditCard, PartyPopper } from "lucide-react";
 import { verifyRegistration } from "@/lib/api/registrations";
 import { initializePayment } from "@/lib/api/payments";
 import { ApiError } from "@/lib/api/client";
-import { formatNaira } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AuthShell } from "@/components/auth-shell";
@@ -16,9 +15,10 @@ import { AuthShell } from "@/components/auth-shell";
 const CARD_CLASS = "w-full rounded-3xl shadow-[0_20px_60px_-25px_rgb(11_17_36/0.3)]";
 
 /**
- * Step 2 of the flow (CLAUDE.md section 9a). Reached only from the emailed
- * link: loading this page is what verifies the email address, and it's the one
- * route to the payment step.
+ * Reached only from the selection email (CLAUDE.md section 9a) — an admin has
+ * already chosen this applicant by hand. Loading the page verifies the email
+ * address, and it is the only route to the payment step. No amount is quoted
+ * here; Paystack's own checkout shows the figure.
  */
 function ContinuePanel({ token }: { token: string }) {
   const [payError, setPayError] = useState<string | null>(null);
@@ -96,7 +96,7 @@ function ContinuePanel({ token }: { token: string }) {
       <Card className={CARD_CLASS}>
         <CardHeader>
           <CheckCircle2 className="h-10 w-10 text-secondary" />
-          <CardTitle className="mt-3">Your fee is already paid</CardTitle>
+          <CardTitle className="mt-3">Your payment is already confirmed</CardTitle>
           <CardDescription>One step left: choose a password for your account.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -110,15 +110,14 @@ function ContinuePanel({ token }: { token: string }) {
     );
   }
 
-  const feeLabel = formatNaira(registration.feeNgn);
-
   return (
     <Card className={CARD_CLASS}>
       <CardHeader>
-        <CheckCircle2 className="h-10 w-10 text-secondary" />
-        <CardTitle className="mt-3">Email confirmed</CardTitle>
+        <PartyPopper className="h-10 w-10 text-secondary" />
+        <CardTitle className="mt-3">Congratulations, {registration.name}</CardTitle>
         <CardDescription>
-          Thanks, {registration.name}. Your registration for <strong>{registration.trainingTitle}</strong> is on file.
+          You&apos;ve been selected for <strong>{registration.trainingTitle}</strong>. One step left to confirm your
+          place.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -131,15 +130,11 @@ function ContinuePanel({ token }: { token: string }) {
             <dt className="text-muted-foreground">Training</dt>
             <dd className="font-medium text-foreground">{registration.trainingTitle}</dd>
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <dt className="text-muted-foreground">Administrative &amp; certificate fee</dt>
-            <dd className="font-semibold text-foreground">{feeLabel}</dd>
-          </div>
         </dl>
 
         <p className="text-sm text-muted-foreground">
-          The training is free. This one-time fee covers administration and your certificate, and confirms your
-          place — your application goes to our team for class placement once it clears.
+          The training itself is free. A one-time administrative and certificate payment confirms your place — the
+          amount is shown on the secure payment page before you pay anything.
         </p>
 
         {payError && (
@@ -158,7 +153,7 @@ function ContinuePanel({ token }: { token: string }) {
           }}
         >
           <CreditCard className="mr-2 h-4 w-4" />
-          {payMutation.isPending ? "Redirecting to payment…" : `Pay ${feeLabel} securely`}
+          {payMutation.isPending ? "Redirecting to payment…" : "Continue to secure payment"}
         </Button>
         <p className="text-center text-xs text-muted-foreground">
           Payment is handled by Paystack. We never see your card details.

@@ -16,7 +16,6 @@ paymentsRouter.post(
   asyncHandler(controller.initializeHandler)
 );
 
-// Verifying a payment now lives on the registrations module
-// (GET /api/registrations/status/:reference), since what the page needs back is
-// registration state, not just a transaction.
-paymentsRouter.get("/fee", controller.feeHandler);
+// No public fee endpoint: nothing on the site quotes an amount any more. The
+// figure lives in REGISTRATION_FEE_NGN and is shown only by Paystack's own
+// checkout, after an admin has selected the applicant.

@@ -15,9 +15,9 @@ import { cn } from "@/lib/utils";
 import { mediaSrc } from "@/lib/media";
 
 const NEXT_STEPS = [
-  { icon: ClipboardCheck, text: "Fill the free registration form, then confirm your email and pay the one-time fee." },
+  { icon: ClipboardCheck, text: "Fill the free registration form — it takes a couple of minutes." },
   { icon: Layers, text: "Get placed in the class that matches your level." },
-  { icon: GraduationCap, text: "Complete the program and certify for a token fee." },
+  { icon: GraduationCap, text: "Complete the program and earn your certificate." },
 ];
 
 export default function TrainingDetailPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -141,7 +141,7 @@ export default function TrainingDetailPage({ params }: { params: Promise<{ slug:
             <div className="rounded-3xl border border-border bg-card p-7 shadow-[0_20px_60px_-25px_rgb(11_17_36/0.35)]">
               <p className="text-sm text-muted-foreground">Tuition</p>
               <p className="mt-1 text-4xl font-bold text-foreground">Free</p>
-              <p className="mt-1 text-sm text-muted-foreground">Only a token fee for certification.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Part of our goal to train 1,000 people.</p>
 
               <dl className="mt-6 space-y-3 border-t border-border pt-6 text-sm">
                 <div className="flex justify-between">

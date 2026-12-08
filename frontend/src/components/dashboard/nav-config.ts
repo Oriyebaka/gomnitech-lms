@@ -1,6 +1,7 @@
 import {
   BarChart3,
   ClipboardCheck,
+  ClipboardList,
   FileText,
   GraduationCap,
   LayoutDashboard,
@@ -57,6 +58,7 @@ export const NAV: Record<ShellVariant, NavGroup[]> = {
       items: [
         { label: "Trainings", href: "/admin/trainings", icon: GraduationCap, ready: true },
         { label: "Assessments", href: "/admin/assessments", icon: ClipboardCheck, ready: true },
+        { label: "Registrations", href: "/admin/registrations", icon: ClipboardList, ready: true },
         { label: "Applications", href: "/admin/applications", icon: FileText, ready: true },
         { label: "Results", href: "/admin/results", icon: BarChart3, ready: true },
       ],

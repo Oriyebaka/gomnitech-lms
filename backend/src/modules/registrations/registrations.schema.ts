@@ -15,8 +15,17 @@ export const submitRegistrationSchema = z.object({
   motivation: z.string().trim().min(20, "Tell us a bit more — at least 20 characters").max(2000),
 });
 
-// Step 2 — the emailed link. Verifies the email and returns what the payment
-// page needs to render.
+// Staff list, for the manual selection step.
+export const listRegistrationsQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  trainingId: OBJECT_ID.optional(),
+  status: z.enum(["SUBMITTED", "SELECTED", "PAID"]).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+// Step 2 — the link from the selection email. Verifies the email and returns
+// what the payment page needs to render.
 export const verifyRegistrationSchema = z.object({
   token: z.string().min(1),
 });
@@ -28,6 +37,7 @@ export const completeRegistrationSchema = z.object({
   password: z.string().min(8).max(72).optional(),
 });
 
+export type ListRegistrationsQuery = z.infer<typeof listRegistrationsQuerySchema>;
 export type SubmitRegistrationInput = z.infer<typeof submitRegistrationSchema>;
 export type VerifyRegistrationInput = z.infer<typeof verifyRegistrationSchema>;
 export type CompleteRegistrationInput = z.infer<typeof completeRegistrationSchema>;

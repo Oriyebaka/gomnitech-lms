@@ -6,6 +6,16 @@ export async function submitHandler(req: Request, res: Response) {
   res.status(201).json(result);
 }
 
+export async function listHandler(req: Request, res: Response) {
+  const result = await service.listRegistrations(req.query as never);
+  res.json(result);
+}
+
+export async function selectHandler(req: Request, res: Response) {
+  const result = await service.selectRegistration(req.params.id, req.user!.id);
+  res.json(result);
+}
+
 export async function verifyHandler(req: Request, res: Response) {
   const result = await service.verifyRegistration(req.body);
   res.json(result);

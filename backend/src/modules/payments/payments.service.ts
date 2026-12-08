@@ -58,8 +58,3 @@ export async function startRegistrationPayment(input: InitializePaymentInput) {
 
   return { authorizationUrl: data.authorization_url, reference: data.reference };
 }
-
-/** Public, so the apply page can advertise the real fee instead of a hard-coded one. */
-export function registrationFee() {
-  return { feeNgn: env.REGISTRATION_FEE_NGN };
-}

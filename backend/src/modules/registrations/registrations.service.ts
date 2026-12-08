@@ -1,17 +1,17 @@
 import crypto from "node:crypto";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../lib/errors";
-import { env } from "../../lib/env";
 import { hashPassword } from "../../lib/password";
 import { signToken } from "../../lib/jwt";
 import { verifyTransaction, type PaystackTransaction } from "../../lib/paystack";
 import { appendRegistrationRow, markRowPaid } from "../../lib/sheets";
-import { sendVerifyAndPayEmail, sendFinishAccountSetupEmail } from "./registrations.emails";
+import { sendSelectionEmail, sendFinishAccountSetupEmail } from "./registrations.emails";
 import { sendApplicationReceivedEmail } from "../applications/applications.emails";
 import type {
   SubmitRegistrationInput,
   VerifyRegistrationInput,
   CompleteRegistrationInput,
+  ListRegistrationsQuery,
 } from "./registrations.schema";
 import type { Registration, Training, User } from "@prisma/client";
 
@@ -66,9 +66,10 @@ async function assertNoLiveApplication(userId: string, trainingId: string) {
 
 /**
  * Step 1 — the free, public registration form. Takes everybody: the row goes
- * to Google Sheets, a Registration row is created, and one emailed link both
- * verifies the address and leads to payment. Nothing is written to Mongo's
- * User/Application tables until the fee is actually paid (CLAUDE.md section 9a).
+ * to Google Sheets and a Registration row is created, and that is all that
+ * happens. No email, no payment link, no mention of a fee — an admin selects
+ * manually first (CLAUDE.md section 9a). The applicant is told on-screen that
+ * their registration is in and that we will be in touch.
  */
 export async function submitRegistration(input: SubmitRegistrationInput) {
   const training = await prisma.training.findFirst({
@@ -87,11 +88,8 @@ export async function submitRegistration(input: SubmitRegistrationInput) {
   // the newest row.
   const sheetRowNumber = await appendRegistrationRow(buildSheetRow(input, training.title));
 
-  const { rawToken, tokenHash } = newToken();
-  const expiresAt = new Date(Date.now() + REGISTRATION_TTL_MS);
-
   // Reuse any unfinished registration for this email + training instead of
-  // piling up rows, so the newest emailed link is the only valid one.
+  // piling up rows the admin would have to pick between.
   const existing = await prisma.registration.findFirst({
     where: { email: input.email, trainingId: training.id, archivedAt: null, consumedAt: null },
     orderBy: { createdAt: "desc" },
@@ -104,8 +102,6 @@ export async function submitRegistration(input: SubmitRegistrationInput) {
           name: input.name,
           phone: input.phone,
           levelSelected: input.levelSelected,
-          tokenHash,
-          expiresAt,
           sheetRowNumber,
         },
       })
@@ -116,8 +112,10 @@ export async function submitRegistration(input: SubmitRegistrationInput) {
           phone: input.phone,
           trainingId: training.id,
           levelSelected: input.levelSelected,
-          tokenHash,
-          expiresAt,
+          tokenHash: null,
+          expiresAt: null,
+          selectedAt: null,
+          selectedById: null,
           emailVerifiedAt: null,
           paymentReference: null,
           paidAt: null,
@@ -127,9 +125,8 @@ export async function submitRegistration(input: SubmitRegistrationInput) {
         },
       });
 
-  // Already paid but never finished setting up an account (closed the tab on
-  // the Paystack redirect): don't send them back to a payment page they'd pay
-  // at twice.
+  // Already selected and paid, but they never finished setting up an account:
+  // nudge them back to the password step rather than leaving them stuck.
   if (registration.paidAt && registration.paymentReference) {
     await sendFinishAccountSetupEmail(
       { name: registration.name, email: registration.email },
@@ -139,15 +136,101 @@ export async function submitRegistration(input: SubmitRegistrationInput) {
     return { email: registration.email, alreadyPaid: true };
   }
 
-  await sendVerifyAndPayEmail(
+  return { email: registration.email, alreadyPaid: false };
+}
+
+/** Staff list of everyone who submitted the form, for the manual selection step. */
+export async function listRegistrations(query: ListRegistrationsQuery) {
+  const where = {
+    archivedAt: null,
+    ...(query.trainingId ? { trainingId: query.trainingId } : {}),
+    ...(query.status === "SUBMITTED" ? { selectedAt: null } : {}),
+    ...(query.status === "SELECTED" ? { selectedAt: { not: null }, paidAt: null } : {}),
+    ...(query.status === "PAID" ? { paidAt: { not: null } } : {}),
+    ...(query.q
+      ? {
+          OR: [
+            { name: { contains: query.q, mode: "insensitive" as const } },
+            { email: { contains: query.q, mode: "insensitive" as const } },
+          ],
+        }
+      : {}),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.registration.findMany({
+      where,
+      include: { training: { select: { id: true, title: true } } },
+      orderBy: { createdAt: "desc" },
+      skip: (query.page - 1) * query.pageSize,
+      take: query.pageSize,
+    }),
+    prisma.registration.count({ where }),
+  ]);
+
+  // tokenHash is deliberately never returned — it is the payment link's secret.
+  return {
+    items: items.map((r) => ({
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      phone: r.phone,
+      training: r.training,
+      levelSelected: r.levelSelected,
+      selectedAt: r.selectedAt,
+      emailVerifiedAt: r.emailVerifiedAt,
+      paidAt: r.paidAt,
+      consumedAt: r.consumedAt,
+      createdAt: r.createdAt,
+    })),
+    total,
+    page: query.page,
+    pageSize: query.pageSize,
+  };
+}
+
+/**
+ * The manual selection step. Issues the payment link and emails the
+ * congratulations message. Re-selecting someone already selected but not yet
+ * paid is allowed and simply re-sends with a fresh token — the obvious thing
+ * to want when a message is lost.
+ */
+export async function selectRegistration(id: string, selectedById: string) {
+  const registration = await prisma.registration.findFirst({
+    where: { id, archivedAt: null },
+    include: { training: true },
+  });
+  if (!registration) throw new AppError(404, "NOT_FOUND", "Registration not found");
+  if (registration.consumedAt) {
+    throw new AppError(409, "ALREADY_COMPLETED", "This applicant has already completed registration");
+  }
+  if (registration.paidAt) {
+    throw new AppError(409, "ALREADY_PAID", "This applicant has already paid");
+  }
+
+  const { rawToken, tokenHash } = newToken();
+
+  await prisma.registration.update({
+    where: { id: registration.id },
+    data: {
+      tokenHash,
+      expiresAt: new Date(Date.now() + REGISTRATION_TTL_MS),
+      selectedAt: new Date(),
+      selectedById,
+    },
+  });
+
+  // Unlike the "application received" notice, this email IS the mechanism —
+  // if it fails the applicant never learns they were selected, so the failure
+  // must surface rather than being logged and swallowed.
+  await sendSelectionEmail(
     { name: registration.name, email: registration.email },
     rawToken,
-    training.title,
-    env.REGISTRATION_FEE_NGN,
+    registration.training.title,
     REGISTRATION_TTL_DAYS
   );
 
-  return { email: registration.email, alreadyPaid: false };
+  return { id: registration.id, email: registration.email, selectedAt: new Date() };
 }
 
 function buildSheetRow(input: SubmitRegistrationInput, trainingTitle: string): (string | number)[] {
@@ -175,20 +258,25 @@ function buildSheetRow(input: SubmitRegistrationInput, trainingTitle: string): (
  * same lookup to start a transaction.
  */
 export async function getRegistrationByToken(rawToken: string): Promise<Registration & { training: Training }> {
-  const registration = await prisma.registration.findUnique({
+  // findFirst, not findUnique: tokenHash is nullable now (it only exists once
+  // an admin selects someone), and a nullable field can't carry a unique index
+  // on MongoDB without every unselected row colliding on null.
+  const registration = await prisma.registration.findFirst({
     where: { tokenHash: hashToken(rawToken) },
     include: { training: true },
   });
 
-  if (!registration || registration.archivedAt || registration.expiresAt < new Date()) {
-    throw new AppError(400, "INVALID_LINK", "This link is invalid or has expired. Please submit the form again.");
+  if (!registration || registration.archivedAt || !registration.expiresAt || registration.expiresAt < new Date()) {
+    throw new AppError(400, "INVALID_LINK", "This link is invalid or has expired. Please contact us if you think this is a mistake.");
   }
   return registration;
 }
 
 /**
- * Step 2 — the emailed link. Marks the email verified (opening the link is the
- * proof) and returns everything the payment page renders.
+ * Step 2 — the link from the selection email. Marks the email verified
+ * (opening the link is the proof) and returns what the payment page renders.
+ * No amount is returned: the figure is shown by Paystack's own checkout, and
+ * nothing on our site quotes a fee.
  */
 export async function verifyRegistration(input: VerifyRegistrationInput) {
   const registration = await getRegistrationByToken(input.token);
@@ -205,7 +293,6 @@ export async function verifyRegistration(input: VerifyRegistrationInput) {
     email: registration.email,
     trainingTitle: registration.training.title,
     levelSelected: registration.levelSelected,
-    feeNgn: env.REGISTRATION_FEE_NGN,
     paid: Boolean(registration.paidAt),
     paymentReference: registration.paymentReference,
     completed: Boolean(registration.consumedAt),

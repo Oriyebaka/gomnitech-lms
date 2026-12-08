@@ -6,12 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ClipboardList, CreditCard, Layers, Mail } from "lucide-react";
+import { CheckCircle2, ClipboardList, Layers, Search } from "lucide-react";
 import { listTrainings } from "@/lib/api/trainings";
-import { getRegistrationFee } from "@/lib/api/payments";
 import { submitRegistration } from "@/lib/api/registrations";
 import { ApiError } from "@/lib/api/client";
-import { formatNaira } from "@/lib/currency";
 import { registrationFormSchema, type RegistrationFormValues } from "@/lib/validation/registrations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,16 +20,14 @@ import { Reveal } from "@/components/motion/reveal";
 const FIELD_CLASS =
   "h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
-// Fallback only — the real figure comes from GET /api/payments/fee so this page
-// can never advertise a stale amount.
-const FALLBACK_FEE_NGN = 25000;
+const STEPS = [
+  { icon: ClipboardList, title: "Fill the registration form", body: "Free, and open to everyone. It takes a couple of minutes." },
+  { icon: Search, title: "We review", body: "Our team reads every registration and selects applicants for each cohort." },
+  { icon: CheckCircle2, title: "We get in touch", body: "If you're selected, we'll email you with the next steps to confirm your place." },
+  { icon: Layers, title: "Get placed", body: "You're placed in a beginner, intermediate or advanced class and start training." },
+];
 
-function useFeeLabel() {
-  const { data } = useQuery({ queryKey: ["registration-fee"], queryFn: getRegistrationFee });
-  return formatNaira(data?.feeNgn ?? FALLBACK_FEE_NGN);
-}
-
-function RegistrationForm({ feeLabel }: { feeLabel: string }) {
+function RegistrationForm() {
   const searchParams = useSearchParams();
   const preselectedSlug = searchParams.get("training");
   const [sentTo, setSentTo] = useState<{ email: string; alreadyPaid: boolean } | null>(null);
@@ -86,20 +82,20 @@ function RegistrationForm({ feeLabel }: { feeLabel: string }) {
     return (
       <Card className="w-full rounded-3xl shadow-[0_20px_60px_-25px_rgb(11_17_36/0.35)]">
         <CardHeader>
-          <Mail className="h-10 w-10 text-primary" />
-          <CardTitle className="mt-3">Check your inbox</CardTitle>
+          <CheckCircle2 className="h-10 w-10 text-secondary" />
+          <CardTitle className="mt-3">Registration submitted</CardTitle>
           <CardDescription>
-            Your registration is in. We&apos;ve emailed <strong>{sentTo.email}</strong>.
+            Thanks — we&apos;ve received your registration for <strong>{sentTo.email}</strong>.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="rounded-xl bg-surface px-4 py-3 text-sm text-foreground">
             {sentTo.alreadyPaid
-              ? "Your fee is already paid — the link in that email takes you straight to choosing a password."
-              : `Open the link in that email to confirm your address and pay the one-time ${feeLabel} fee. Your place is confirmed once the payment goes through.`}
+              ? "You've already confirmed your place — check your email for the link to finish setting up your account."
+              : "Our team reviews every registration. We'll email you with an update on your application, so keep an eye on your inbox."}
           </p>
           <p className="text-xs text-muted-foreground">
-            Nothing after a few minutes? Check your spam folder, or submit the form again to get a fresh link.
+            There&apos;s nothing else you need to do for now.
           </p>
         </CardContent>
       </Card>
@@ -111,8 +107,7 @@ function RegistrationForm({ feeLabel }: { feeLabel: string }) {
       <CardHeader>
         <CardTitle className="text-xl">Registration form</CardTitle>
         <CardDescription>
-          Free to fill in. We&apos;ll email you a link to confirm your address and pay the {feeLabel} administrative
-          &amp; certificate fee.
+          Free to fill in, and open to everyone. We&apos;ll review your registration and get back to you by email.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -263,15 +258,6 @@ function RegistrationForm({ feeLabel }: { feeLabel: string }) {
 }
 
 export default function ApplyPage() {
-  const feeLabel = useFeeLabel();
-
-  const steps = [
-    { icon: ClipboardList, title: "Fill the registration form", body: "Free, and open to everyone — no payment to get started." },
-    { icon: Mail, title: "Confirm your email", body: "We'll email you a link to verify your address." },
-    { icon: CreditCard, title: `Pay the ${feeLabel} fee`, body: "A one-time administrative & certificate fee, paid from that same link." },
-    { icon: Layers, title: "Get placed", body: "Our team reviews paid registrations and places you in a beginner, intermediate or advanced class." },
-  ];
-
   return (
     <main className="relative flex-1 overflow-hidden bg-surface">
       <div aria-hidden className="absolute -right-40 -top-40 h-[480px] w-[480px] rounded-full bg-primary/15 blur-[100px]" />
@@ -282,11 +268,11 @@ export default function ApplyPage() {
             Start your path into <span className="text-primary">cybersecurity</span>
           </h1>
           <p className="mt-5 max-w-lg text-muted-foreground sm:text-lg">
-            Registering is free. The training itself is free too, as part of our commitment to training 1,000 people
-            — only the one-time {feeLabel} administrative &amp; certificate fee applies, after you register.
+            Registering is free and open to everyone, and the training itself is free — part of our commitment to
+            training 1,000 people in cybersecurity.
           </p>
           <ol className="mt-10 space-y-5">
-            {steps.map((step, i) => (
+            {STEPS.map((step, i) => (
               <li key={step.title} className="flex gap-4">
                 <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-lg shadow-primary/25">
                   <step.icon className="h-5 w-5" />
@@ -303,7 +289,7 @@ export default function ApplyPage() {
         </Reveal>
 
         <Suspense fallback={null}>
-          <RegistrationForm feeLabel={feeLabel} />
+          <RegistrationForm />
         </Suspense>
       </div>
     </main>

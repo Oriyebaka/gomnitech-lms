@@ -31,7 +31,7 @@ const PATH = [
   { icon: UserPlus, title: "Apply", body: "Choose a training" },
   { icon: ClipboardCheck, title: "Assessment", body: "Timed entrance test" },
   { icon: Layers, title: "Placement", body: "Join your class" },
-  { icon: GraduationCap, title: "Certification", body: "Token fee only" },
+  { icon: GraduationCap, title: "Certification", body: "On completion" },
 ];
 
 /** Which PATH step the student is currently on, given their latest application. */
