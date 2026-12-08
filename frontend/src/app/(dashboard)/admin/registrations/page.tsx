@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MailCheck, Search, RotateCcw } from "lucide-react";
+import { MailCheck, Search, RotateCcw, TriangleAlert } from "lucide-react";
 import {
   listRegistrations,
   selectRegistration,
@@ -45,7 +45,7 @@ export default function AdminRegistrationsPage() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [justSent, setJustSent] = useState<string | null>(null);
+  const [justSent, setJustSent] = useState<{ email: string; emailSent: boolean } | null>(null);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -73,7 +73,7 @@ export default function AdminRegistrationsPage() {
     mutationFn: selectRegistration,
     onSuccess: (result) => {
       setActionError(null);
-      setJustSent(result.email);
+      setJustSent({ email: result.email, emailSent: result.emailSent });
       queryClient.invalidateQueries({ queryKey: ["registrations", "admin"] });
     },
     onError: (err) => {
@@ -152,12 +152,23 @@ export default function AdminRegistrationsPage() {
         </p>
       </div>
 
-      {justSent && (
-        <p className="flex items-center gap-2 rounded-xl bg-secondary/10 px-4 py-3 text-sm text-foreground">
-          <MailCheck className="h-4 w-4 flex-shrink-0 text-secondary" />
-          Congratulations email sent to <strong>{justSent}</strong>.
-        </p>
-      )}
+      {justSent &&
+        (justSent.emailSent ? (
+          <p className="flex items-center gap-2 rounded-xl bg-secondary/10 px-4 py-3 text-sm text-foreground">
+            <MailCheck className="h-4 w-4 flex-shrink-0 text-secondary" />
+            Congratulations email sent to <strong>{justSent.email}</strong>.
+          </p>
+        ) : (
+          <p className="flex items-start gap-2 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-foreground">
+            <TriangleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-600" />
+            <span>
+              <strong>{justSent.email}</strong> was marked as selected, but no email was sent — SMTP is not
+              configured on the server, so the message was only written to the server log. Set the
+              <code className="mx-1 rounded bg-muted px-1">SMTP_*</code> environment variables, then use
+              &ldquo;Resend link&rdquo; to deliver it.
+            </span>
+          </p>
+        ))}
       {actionError && (
         <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {actionError}

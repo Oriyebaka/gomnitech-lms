@@ -6,6 +6,7 @@ import { signToken } from "../../lib/jwt";
 import { verifyTransaction, type PaystackTransaction } from "../../lib/paystack";
 import { appendRegistrationRow, markRowPaid } from "../../lib/sheets";
 import { sendSelectionEmail, sendFinishAccountSetupEmail } from "./registrations.emails";
+import { isMailConfigured } from "../../lib/mailer";
 import { sendApplicationReceivedEmail } from "../applications/applications.emails";
 import type {
   SubmitRegistrationInput,
@@ -230,7 +231,16 @@ export async function selectRegistration(id: string, selectedById: string) {
     REGISTRATION_TTL_DAYS
   );
 
-  return { id: registration.id, email: registration.email, selectedAt: new Date() };
+  // With SMTP unset, sendMail logs the message instead of sending it. That is
+  // useful locally, but it must not read as a successful send: this email is
+  // the only way the applicant learns they were selected, so the admin is told
+  // plainly when nothing actually left the building.
+  return {
+    id: registration.id,
+    email: registration.email,
+    selectedAt: new Date(),
+    emailSent: isMailConfigured(),
+  };
 }
 
 function buildSheetRow(input: SubmitRegistrationInput, trainingTitle: string): (string | number)[] {

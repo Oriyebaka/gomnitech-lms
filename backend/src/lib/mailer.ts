@@ -10,6 +10,16 @@ const transporter = env.SMTP_HOST
     })
   : null;
 
+/**
+ * Whether real delivery is possible. Callers that need the recipient to
+ * actually receive something — the selection email is the whole mechanism for
+ * telling an applicant they were chosen — must report this to the user rather
+ * than let the log fallback below look like a successful send.
+ */
+export function isMailConfigured(): boolean {
+  return transporter !== null;
+}
+
 interface MailOptions {
   to: string;
   subject: string;

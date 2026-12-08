@@ -100,5 +100,7 @@ export function listRegistrations(params: ListRegistrationsParams = {}) {
 
 /** Issues the payment link and emails the congratulations message. */
 export function selectRegistration(id: string) {
-  return api.post<{ id: string; email: string; selectedAt: string }>(`/api/registrations/${id}/select`);
+  return api.post<{ id: string; email: string; selectedAt: string; emailSent: boolean }>(
+    `/api/registrations/${id}/select`
+  );
 }
