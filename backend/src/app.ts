@@ -14,6 +14,7 @@ import { usersRouter } from "./modules/users/users.routes";
 import { auditLogRouter } from "./modules/audit-log/audit-log.routes";
 import { paymentsRouter } from "./modules/payments/payments.routes";
 import { registrationsRouter } from "./modules/registrations/registrations.routes";
+import { mediaRouter } from "./modules/media/media.routes";
 
 export const app = express();
 
@@ -53,6 +54,10 @@ app.use("/api/audit-log", auditLogRouter);
 // registration form, then an emailed account-creation link. Both public.
 app.use("/api/payments", paymentsRouter);
 app.use("/api/registrations", registrationsRouter);
+// Uploaded images (training cover art). GET is public, POST is staff-only.
+app.use("/api/media", mediaRouter);
+// Uploaded images (training covers). GET is public; POST is staff-only.
+
 
 // Further module routes are mounted here as they are built (see CLAUDE.md phase 8).
 

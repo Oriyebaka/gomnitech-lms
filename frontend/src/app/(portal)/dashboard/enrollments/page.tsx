@@ -8,6 +8,7 @@ import { listMyEnrollments, type EnrollmentStatus } from "@/lib/api/enrollments"
 import { LEVEL_LABEL, formatStartDate } from "@/lib/training-level";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { mediaSrc } from "@/lib/media";
 
 const STATUS_META: Record<EnrollmentStatus, { label: string; className: string; icon: LucideIcon }> = {
   ACTIVE: { label: "Active", className: "bg-emerald-50 text-emerald-700 ring-emerald-200", icon: CheckCircle2 },
@@ -58,7 +59,7 @@ export default function EnrollmentsPage() {
                 <div className="relative h-24 w-full flex-shrink-0 overflow-hidden rounded-xl bg-muted sm:h-16 sm:w-24">
                   {e.training.coverImage && (
                     <Image
-                      src={e.training.coverImage}
+                      src={mediaSrc(e.training.coverImage)}
                       alt=""
                       fill
                       sizes="(max-width: 640px) 100vw, 96px"

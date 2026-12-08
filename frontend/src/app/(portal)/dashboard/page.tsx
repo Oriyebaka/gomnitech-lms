@@ -23,6 +23,7 @@ import { Panel, PanelHeader } from "@/components/dashboard/panel";
 import { RadialGauge } from "@/components/dashboard/radial-gauge";
 import { StatusBadge } from "@/components/applications/status-badge";
 import { cn } from "@/lib/utils";
+import { mediaSrc } from "@/lib/media";
 
 const TODAY = new Intl.DateTimeFormat("en-US", { weekday: "long", day: "numeric", month: "long" });
 
@@ -304,7 +305,7 @@ export default function StudentDashboardPage() {
             <li key={t.id} className="overflow-hidden rounded-2xl border border-border/70">
               <div className="relative h-28 w-full bg-muted">
                 {t.coverImage && (
-                  <Image src={t.coverImage} alt="" fill sizes="(max-width: 640px) 100vw, 320px" className="object-cover" />
+                  <Image src={mediaSrc(t.coverImage)} alt="" fill sizes="(max-width: 640px) 100vw, 320px" className="object-cover" />
                 )}
               </div>
               <div className="p-3.5">

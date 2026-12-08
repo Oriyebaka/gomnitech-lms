@@ -267,6 +267,27 @@ model Enrollment {
   @@index([trainingId])
 }
 
+// Uploaded binary (currently training cover images). Stored in MongoDB rather
+// than on disk because Render's filesystem is ephemeral — anything written to
+// disk is wiped on every redeploy — and rather than on a CDN because that
+// would mean a new dependency and another service to operate.
+//
+// The bytes live in their own collection, never on Training, so listing
+// trainings doesn't drag image data into every query. Training.coverImage
+// holds the portable relative path "/api/media/<id>", not an absolute URL, so
+// the records survive the backend changing host.
+model Media {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  data         Bytes
+  mimeType     String
+  size         Int
+  originalName String?
+  uploadedById String?   @db.ObjectId
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  archivedAt   DateTime?
+}
+
 model AuditLog {
   id        String    @id @default(auto()) @map("_id") @db.ObjectId
   actorId   String?   @db.ObjectId

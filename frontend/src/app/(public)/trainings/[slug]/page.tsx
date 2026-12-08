@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/motion/reveal";
 import { TiltCard } from "@/components/motion/tilt-card";
 import { cn } from "@/lib/utils";
+import { mediaSrc } from "@/lib/media";
 
 const NEXT_STEPS = [
   { icon: ClipboardCheck, text: "Fill the free registration form, then confirm your email and pay the one-time fee." },
@@ -68,7 +69,7 @@ export default function TrainingDetailPage({ params }: { params: Promise<{ slug:
       <section className="relative overflow-hidden bg-ink text-white">
         {training.coverImage && (
           <Image
-            src={training.coverImage}
+            src={mediaSrc(training.coverImage)}
             alt=""
             fill
             priority

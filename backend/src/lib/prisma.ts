@@ -16,6 +16,11 @@ const SENSITIVE_FIELDS = new Set(["passwordHash", "password"]);
 
 function redact(value: unknown): unknown {
   if (value === null || typeof value !== "object") return value;
+  // Never copy binary into the audit diff. Without this, uploading a cover
+  // image would write the entire file a second time, into AuditLog.diff.
+  if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+    return `[binary ${(value as Uint8Array).byteLength} bytes]`;
+  }
   if (Array.isArray(value)) return value.map(redact);
   const out: Record<string, unknown> = {};
   for (const [key, val] of Object.entries(value as Record<string, unknown>)) {

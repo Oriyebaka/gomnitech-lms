@@ -5,6 +5,7 @@ import type { Training } from "@/lib/api/trainings";
 import { LEVEL_BADGE, LEVEL_LABEL, formatStartDate } from "@/lib/training-level";
 import { TiltCard } from "@/components/motion/tilt-card";
 import { cn } from "@/lib/utils";
+import { mediaSrc } from "@/lib/media";
 
 export function TrainingCard({ training }: { training: Training }) {
   const startDate = formatStartDate(training.startDate);
@@ -18,7 +19,7 @@ export function TrainingCard({ training }: { training: Training }) {
         <div className="relative aspect-[16/10] overflow-hidden bg-muted">
           {training.coverImage ? (
             <Image
-              src={training.coverImage}
+              src={mediaSrc(training.coverImage)}
               alt={training.title}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px"

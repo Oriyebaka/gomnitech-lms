@@ -10,6 +10,7 @@ import { listMyApplications, type ApplicationStatus } from "@/lib/api/applicatio
 import { LEVEL_LABEL, formatStartDate } from "@/lib/training-level";
 import { StatusBadge } from "@/components/applications/status-badge";
 import { Button } from "@/components/ui/button";
+import { mediaSrc } from "@/lib/media";
 
 const NEXT_STEP: Record<ApplicationStatus, string> = {
   PENDING: "We're reviewing your application. You'll be emailed when your entrance assessment is ready.",
@@ -86,7 +87,7 @@ export default function MyApplicationsPage() {
             <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
               <div className="relative h-32 w-full flex-shrink-0 overflow-hidden rounded-xl bg-muted sm:h-20 sm:w-32">
                 {a.training.coverImage && (
-                  <Image src={a.training.coverImage} alt="" fill sizes="(max-width: 640px) 100vw, 128px" className="object-cover" />
+                  <Image src={mediaSrc(a.training.coverImage)} alt="" fill sizes="(max-width: 640px) 100vw, 128px" className="object-cover" />
                 )}
               </div>
               <div className="min-w-0 flex-1">

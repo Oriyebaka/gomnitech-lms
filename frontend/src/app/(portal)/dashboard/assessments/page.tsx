@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api/client";
 import { LEVEL_LABEL, formatStartDate } from "@/lib/training-level";
 import { StatusBadge } from "@/components/applications/status-badge";
 import { Button } from "@/components/ui/button";
+import { mediaSrc } from "@/lib/media";
 
 function ActionCell({ application }: { application: Application }) {
   const router = useRouter();
@@ -116,7 +117,7 @@ export default function StudentAssessmentsPage() {
               <div className="flex items-center gap-4">
                 <div className="relative h-16 w-24 flex-shrink-0 overflow-hidden rounded-xl bg-muted">
                   {a.training.coverImage && (
-                    <Image src={a.training.coverImage} alt="" fill sizes="96px" className="object-cover" />
+                    <Image src={mediaSrc(a.training.coverImage)} alt="" fill sizes="96px" className="object-cover" />
                   )}
                 </div>
                 <div>
